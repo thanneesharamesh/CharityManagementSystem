@@ -420,6 +420,89 @@ th {
   margin-bottom: 6px;
 }
 
+.login-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.login-card {
+  width: 100%;
+  max-width: 400px;
+  padding: 32px;
+  background-color: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.12);
+}
+
+.login-header {
+  margin-bottom: 28px;
+  text-align: center;
+}
+
+.login-header h1 {
+  color: #0f172a;
+  font-size: 1.4rem;
+}
+
+.login-header p {
+  margin-top: 6px;
+  color: #64748b;
+  font-size: 0.92rem;
+}
+
+.login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.login-password-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.login-password-label a {
+  color: #2563eb;
+  font-size: 0.82rem;
+  text-decoration: none;
+}
+
+.login-password-label a:hover {
+  text-decoration: underline;
+}
+
+.login-form input {
+  min-height: 42px;
+}
+
+.login-submit {
+  width: 100%;
+  margin-top: 2px;
+  padding: 11px 16px;
+}
+
+.login-switch {
+  margin-top: 22px;
+  color: #64748b;
+  font-size: 0.88rem;
+  text-align: center;
+}
+
+.login-switch a {
+  color: #2563eb;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.login-switch a:hover {
+  text-decoration: underline;
+}
+
 @media (max-width: 820px) {
   .app-layout {
     flex-direction: column;
@@ -429,5 +512,11 @@ th {
   }
   .module-wrapper {
     padding: 20px;
+  }
+}
+
+@media (max-width: 480px) {
+  .login-card {
+    padding: 26px 22px;
   }
 }

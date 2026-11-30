@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Create Account | Charity Management</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="login-page">
+  <main class="login-card">
+    <header class="login-header">
+      <h1>Charity Management</h1>
+      <p>Create your account</p>
+    </header>
+
+    <form class="login-form">
+      <div class="form-group">
+        <label for="account-name">Full name</label>
+        <input type="text" id="account-name" name="name" placeholder="Your name" autocomplete="name">
+      </div>
+
+      <div class="form-group">
+        <label for="account-email">Email</label>
+        <input type="email" id="account-email" name="email" placeholder="you@example.com" autocomplete="email">
+      </div>
+
+      <div class="form-group">
+        <label for="account-password">Password</label>
+        <input type="password" id="account-password" name="password" placeholder="Create a password" autocomplete="new-password">
+      </div>
+
+      <button type="button" class="btn btn-primary login-submit">Create Account</button>
+    </form>
+
+    <p class="login-switch">Already have an account? <a href="login.html">Sign in</a></p>
+  </main>
+</body>
+</html>
