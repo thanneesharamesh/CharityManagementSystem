@@ -62,35 +62,29 @@ def login():
 
     return render_template("login.html", app_name=APP_NAME)
 
-@app.route("/donate", methods=["GET"])
+@app.route("/donate")
 def donate_page():
-    full_name = request.args.get("full_name", "")
-    return render_template("donate.html", app_name=APP_NAME, full_name=full_name)
+    return render_template("donate.html")
 
 @app.route("/assistance-distribution")
 def assistance_distribution_page():
-    full_name = request.args.get("full_name", "")
-    return render_template("assistance-distribution.html", app_name=APP_NAME, full_name=full_name)
+    return render_template("assistance-distribution.html")
 
 @app.route("/donor-beneficiary-management")
 def donor_beneficiary_management_page():
-    full_name = request.args.get("full_name", "")
-    return render_template("donor-beneficiary-management.html", app_name=APP_NAME, full_name=full_name)
+    return render_template("donor-beneficiary-management.html")
 
 @app.route("/fundraising-campaign")
 def fundraising_campaign_page():
-    full_name = request.args.get("full_name", "")
-    return render_template("fundraising-campaign.html", app_name=APP_NAME, full_name=full_name)
+    return render_template("fundraising-campaign.html")
 
 @app.route("/request-aid")
 def request_aid_page():
-    full_name = request.args.get("full_name", "")
-    return render_template("request-aid.html", app_name=APP_NAME, full_name=full_name)
+    return render_template("request-aid.html")
 
 @app.route("/volunteer-registration")
 def volunteer_registration_page():
-    full_name = request.args.get("full_name", "")
-    return render_template("volunteer-registration.html", app_name=APP_NAME, full_name=full_name)
+    return render_template("volunteer-registration.html")
 
 
 @app.route("/register", methods=["GET", "POST"])
