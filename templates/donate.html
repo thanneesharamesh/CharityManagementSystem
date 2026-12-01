@@ -105,12 +105,34 @@
         </div>
 
         <div class="card">
-          <div class="card-title">My Donation History
-            <select id="filter"><label>Filter</label>
-                  <option selected>Latest</option>
-                  <option>Oldest</option>
-                  <option>Alphabetical</option>
-                </select>
+          <div class="table-toolbar">
+            <div class="card-title" style="margin-bottom: 0;">My Donation History</div>
+            <div class="table-filters" aria-label="Donation history filters">
+              <label class="sr-only" for="history-search">Search donations</label>
+              <input type="search" id="history-search" class="search-input" placeholder="Search donation or campaign...">
+              <label class="sr-only" for="history-type">Donation type</label>
+              <select id="history-type" class="filter-select">
+                <option value="">All types</option>
+                <option>Financial</option>
+                <option>Non-Financial</option>
+              </select>
+              <label class="sr-only" for="history-status">Donation status</label>
+              <select id="history-status" class="filter-select">
+                <option value="">All statuses</option>
+                <option>Pending Verification</option>
+                <option>Verified</option>
+              </select>
+              <label class="sr-only" for="history-date-from">From date</label>
+              <input type="date" id="history-date-from" class="filter-date" aria-label="From date">
+              <label class="sr-only" for="history-date-to">To date</label>
+              <input type="date" id="history-date-to" class="filter-date" aria-label="To date">
+              <label class="sr-only" for="history-sort">Sort donation history</label>
+              <select id="history-sort" class="filter-select">
+                <option>Latest</option>
+                <option>Oldest</option>
+              </select>
+              <button type="button" class="btn btn-secondary btn-sm">Reset</button>
+            </div>
           </div>
           <div class="table-wrap">
             <table>
@@ -162,6 +184,16 @@
                 </tr>
               </tbody>
             </table>
+          </div>
+          <div class="table-pagination">
+            <p class="pagination-summary">Showing 1–10 of 24 entries</p>
+            <nav class="pagination" aria-label="Donation history pages">
+              <button type="button" class="page-btn" disabled>Previous</button>
+              <button type="button" class="page-btn active" aria-current="page">1</button>
+              <button type="button" class="page-btn">2</button>
+              <button type="button" class="page-btn">3</button>
+              <button type="button" class="page-btn">Next</button>
+            </nav>
           </div>
         </div>
       </div>

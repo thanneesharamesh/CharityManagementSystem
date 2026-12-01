@@ -92,9 +92,19 @@
           </div>
 
           <div class="card">
-            <div class="table-toolbar">
+            <div class="table-toolbar table-toolbar-stacked">
               <div class="card-title" style="margin-bottom: 0;">Donor Records &amp; History</div>
-              <input type="text" class="search-input" placeholder="Search donor name or email...">
+              <div class="table-filters" aria-label="Donor filters">
+                <label class="sr-only" for="donor-search">Search donors</label>
+                <input type="search" id="donor-search" class="search-input" placeholder="Search donor name or email...">
+                <label class="sr-only" for="donor-sort">Sort donors</label>
+                <select id="donor-sort" class="filter-select">
+                  <option>Latest</option>
+                  <option>Oldest</option>
+                  <option>Name A–Z</option>
+                </select>
+                <button type="button" class="btn btn-secondary btn-sm">Reset</button>
+              </div>
             </div>
             <div class="table-wrap">
               <table>
@@ -141,6 +151,18 @@
                 </tbody>
               </table>
             </div>
+            <div class="table-pagination">
+              <p class="pagination-summary">Showing 1–10 of 128 entries</p>
+              <nav class="pagination" aria-label="Donor record pages">
+                <button type="button" class="page-btn" disabled>Previous</button>
+                <button type="button" class="page-btn active" aria-current="page">1</button>
+                <button type="button" class="page-btn">2</button>
+                <button type="button" class="page-btn">3</button>
+                <span class="pagination-ellipsis" aria-hidden="true">…</span>
+                <button type="button" class="page-btn">13</button>
+                <button type="button" class="page-btn">Next</button>
+              </nav>
+            </div>
           </div>
         </div>
 
@@ -178,9 +200,34 @@
           </div>
 
           <div class="card">
-            <div class="table-toolbar">
+            <div class="table-toolbar table-toolbar-stacked">
               <div class="card-title" style="margin-bottom: 0;">All Donation Records</div>
-              <input type="text" class="search-input" placeholder="Search donation ID or type...">
+              <div class="table-filters" aria-label="Donation filters">
+                <label class="sr-only" for="donation-search">Search donations</label>
+                <input type="search" id="donation-search" class="search-input" placeholder="Search donation ID or donor...">
+                <label class="sr-only" for="donation-type-filter">Donation type</label>
+                <select id="donation-type-filter" class="filter-select">
+                  <option value="">All types</option>
+                  <option>Financial</option>
+                  <option>Non-Financial</option>
+                </select>
+                <label class="sr-only" for="donation-status-filter">Donation status</label>
+                <select id="donation-status-filter" class="filter-select">
+                  <option value="">All statuses</option>
+                  <option>Verified</option>
+                  <option>Pending</option>
+                </select>
+                <label class="sr-only" for="donation-date-from">From date</label>
+                <input type="date" id="donation-date-from" class="filter-date" aria-label="From date">
+                <label class="sr-only" for="donation-date-to">To date</label>
+                <input type="date" id="donation-date-to" class="filter-date" aria-label="To date">
+                <label class="sr-only" for="donation-sort">Sort donations</label>
+                <select id="donation-sort" class="filter-select">
+                  <option>Latest</option>
+                  <option>Oldest</option>
+                </select>
+                <button type="button" class="btn btn-secondary btn-sm">Reset</button>
+              </div>
             </div>
             <div class="table-wrap">
               <table>
@@ -223,6 +270,18 @@
                 </tbody>
               </table>
             </div>
+            <div class="table-pagination">
+              <p class="pagination-summary">Showing 1–10 of 246 entries</p>
+              <nav class="pagination" aria-label="Donation record pages">
+                <button type="button" class="page-btn" disabled>Previous</button>
+                <button type="button" class="page-btn active" aria-current="page">1</button>
+                <button type="button" class="page-btn">2</button>
+                <button type="button" class="page-btn">3</button>
+                <span class="pagination-ellipsis" aria-hidden="true">…</span>
+                <button type="button" class="page-btn">25</button>
+                <button type="button" class="page-btn">Next</button>
+              </nav>
+            </div>
           </div>
         </div>
 
@@ -261,9 +320,26 @@
           </div>
 
           <div class="card">
-            <div class="table-toolbar">
+            <div class="table-toolbar table-toolbar-stacked">
               <div class="card-title" style="margin-bottom: 0;">Registered Beneficiaries</div>
-              <input type="text" class="search-input" placeholder="Search beneficiary...">
+              <div class="table-filters" aria-label="Beneficiary filters">
+                <label class="sr-only" for="beneficiary-search">Search beneficiaries</label>
+                <input type="search" id="beneficiary-search" class="search-input" placeholder="Search beneficiary...">
+                <label class="sr-only" for="beneficiary-status-filter">Assessment status</label>
+                <select id="beneficiary-status-filter" class="filter-select">
+                  <option value="">All assessment statuses</option>
+                  <option>Eligible</option>
+                  <option>Not Eligible</option>
+                  <option>Pending Review</option>
+                </select>
+                <label class="sr-only" for="beneficiary-sort">Sort beneficiaries</label>
+                <select id="beneficiary-sort" class="filter-select">
+                  <option>Latest</option>
+                  <option>Name A–Z</option>
+                  <option>Name Z–A</option>
+                </select>
+                <button type="button" class="btn btn-secondary btn-sm">Reset</button>
+              </div>
             </div>
             <div class="table-wrap">
               <table>
@@ -300,6 +376,18 @@
                 </tbody>
               </table>
             </div>
+            <div class="table-pagination">
+              <p class="pagination-summary">Showing 1–10 of 64 entries</p>
+              <nav class="pagination" aria-label="Beneficiary record pages">
+                <button type="button" class="page-btn" disabled>Previous</button>
+                <button type="button" class="page-btn active" aria-current="page">1</button>
+                <button type="button" class="page-btn">2</button>
+                <button type="button" class="page-btn">3</button>
+                <span class="pagination-ellipsis" aria-hidden="true">…</span>
+                <button type="button" class="page-btn">7</button>
+                <button type="button" class="page-btn">Next</button>
+              </nav>
+            </div>
           </div>
         </div>
 
@@ -315,7 +403,26 @@
           </div>
 
           <div class="card">
-            <div class="card-title">Applicant Eligibility Evaluation</div>
+            <div class="table-toolbar table-toolbar-stacked">
+              <div class="card-title" style="margin-bottom: 0;">Applicant Eligibility Evaluation</div>
+              <div class="table-filters" aria-label="Eligibility assessment filters">
+                <label class="sr-only" for="eligibility-search">Search applicants</label>
+                <input type="search" id="eligibility-search" class="search-input" placeholder="Search applicant or ID...">
+                <label class="sr-only" for="eligibility-status-filter">Assessment result</label>
+                <select id="eligibility-status-filter" class="filter-select">
+                  <option value="">All results</option>
+                  <option>Eligible</option>
+                  <option>Not Eligible</option>
+                  <option>Pending Review</option>
+                </select>
+                <label class="sr-only" for="eligibility-sort">Sort assessments</label>
+                <select id="eligibility-sort" class="filter-select">
+                  <option>Latest</option>
+                  <option>Oldest</option>
+                </select>
+                <button type="button" class="btn btn-secondary btn-sm">Reset</button>
+              </div>
+            </div>
             <div class="table-wrap">
               <table>
                 <thead>
@@ -359,6 +466,14 @@
                   </tr>
                 </tbody>
               </table>
+            </div>
+            <div class="table-pagination">
+              <p class="pagination-summary">Showing 1–9 of 9 entries</p>
+              <nav class="pagination" aria-label="Eligibility assessment pages">
+                <button type="button" class="page-btn" disabled>Previous</button>
+                <button type="button" class="page-btn active" aria-current="page">1</button>
+                <button type="button" class="page-btn" disabled>Next</button>
+              </nav>
             </div>
           </div>
         </div>
