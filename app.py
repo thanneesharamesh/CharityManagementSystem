@@ -10,7 +10,10 @@ DB_PATH = "users.db"
 TABLE_NAME = "users"
 
 app = Flask(__name__)
-app.config["SECRET_KEY"] = "iaw901327Aads"
+app.config["SECRET_KEY"] = "iaw901327Aads" 
+#I dont think secret key is supposed to
+#be visible
+#.env file?
 
 @contextmanager
 def get_db():
