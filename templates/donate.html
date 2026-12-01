@@ -14,13 +14,13 @@
         <p>Centralised Non-Profit Portal</p>
       </div>
       <nav class="role-switch" aria-label="Portal mode">
-        <a href="donor-beneficiary-management.html" class="role-btn">Admin Mode</a>
-        <a href="donate.html" class="role-btn active" aria-current="true">User Mode</a>
+        <a href="{{url_for('donor_beneficiary_management_page')}}" class="role-btn">Admin Mode</a>
+        <a href="{{url_for('donate_page')}}" class="role-btn active" aria-current="true">User Mode</a>
       </nav>
       <div class="nav-group-label">User Modules</div>
-      <a href="request-aid.html" class="nav-item">Request Aid</a>
-      <a href="volunteer-registration.html" class="nav-item">Volunteer Registration</a>
-      <a href="donate.html" class="nav-item active" aria-current="page">Donate</a>
+      <a href="{{url_for('request_aid_page')}}" class="nav-item">Request Aid</a>
+      <a href="{{url_for('volunteer_registration_page')}}" class="nav-item">Volunteer Registration</a>
+      <a href="{{url_for('donate_page')}}" class="nav-item active" aria-current="page">Donate</a>
     </aside>
 
     <main class="main-content">
@@ -72,9 +72,8 @@
           </form>
         </div>
 
-        <!-- Update Pending Donation Card (UI Draft Preview) -->
         <div class="card">
-          <div class="card-title">Update Pending Donation (Draft View)</div>
+          <div class="card-title">Update Pending Donation</div>
           <form>
             <div class="form-grid">
               <div class="form-group">
@@ -106,7 +105,13 @@
         </div>
 
         <div class="card">
-          <div class="card-title">My Donation History</div>
+          <div class="card-title">My Donation History
+            <select id="filter"><label>Filter</label>
+                  <option selected>Latest</option>
+                  <option>Oldest</option>
+                  <option>Alphabetical</option>
+                </select>
+          </div>
           <div class="table-wrap">
             <table>
               <thead>

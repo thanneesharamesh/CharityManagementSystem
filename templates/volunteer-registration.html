@@ -19,14 +19,13 @@
       </div>
 
       <nav class="role-switch">
-        <a href="fundraising-campaign.html" class="role-btn">Admin Mode</a>
-        <a href="donate.html" class="role-btn active">User Mode</a>
+        <a href="{{url_for('donor_beneficiary_management_page')}}" class="role-btn">Admin Mode</a>
+        <a href="{{url_for('donate_page')}}" class="role-btn active" aria-current="true">User Mode</a>
       </nav>
-
       <div class="nav-group-label">User Modules</div>
-      <a href="request-aid.html" class="nav-item">Request Aid</a>
-      <a href="volunteer-registration.html" class="nav-item active">Volunteer Registration</a>
-      <a href="donate.html" class="nav-item">Donate</a>
+      <a href="{{url_for('request_aid_page')}}" class="nav-item">Request Aid</a>
+      <a href="{{url_for('volunteer_registration_page')}}" class="nav-item active">Volunteer Registration</a>
+      <a href="{{url_for('donate_page')}}" class="nav-item" aria-current="page">Donate</a>
     </aside>
 
     <main class="main-content">
