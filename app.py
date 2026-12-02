@@ -53,21 +53,29 @@ app = Flask(__name__)
 app.config["SECRET_KEY"] = secret_key
 
 
+def login_required(view):
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        if not session.get("user_id"):
+            return redirect(url_for("login"))
+
+        if session.get("role") not in ROLE_HOME_ENDPOINTS:
+            session.clear()
+            return redirect(url_for("login"))
+
+        return view(*args, **kwargs)
+
+    return wrapped
+
+
 def role_required(required_role):
     def decorator(view):
         @wraps(view)
+        @login_required
         def wrapped(*args, **kwargs):
-            if not session.get("user_id"):
-                return redirect(url_for("login"))
-
-            role = session.get("role")
-            home_endpoint = ROLE_HOME_ENDPOINTS.get(role)
-            if not home_endpoint:
-                session.clear()
-                return redirect(url_for("login"))
-
-            if role != required_role:
+            if session.get("role") != required_role:
                 flash("You do not have permission to access that page.")
+                home_endpoint = ROLE_HOME_ENDPOINTS[session["role"]]
                 return redirect(url_for(home_endpoint))
 
             return view(*args, **kwargs)
@@ -223,6 +231,84 @@ def request_aid_page():
 @role_required("User")
 def volunteer_registration_page():
     return render_template("volunteer-registration.html")
+
+
+@app.route("/profile", methods=["GET", "POST"])
+@login_required
+def profile_page():
+    auth_user_id = UUID(session["user_id"])
+    with engine.connect() as conn:
+        profile = conn.execute(
+            text("""
+                SELECT full_name, email, phone, role
+                FROM users
+                WHERE auth_user_id = :auth_user_id
+            """),
+            {"auth_user_id": auth_user_id},
+        ).mappings().first()
+
+    if not profile:
+        app.logger.error(
+            "Authenticated user %s has no application profile.",
+            session["user_id"],
+        )
+        session.clear()
+        flash("Your account profile could not be found. Please sign in again.")
+        return redirect(url_for("login"))
+
+    profile = dict(profile)
+    if request.method == "POST":
+        full_name = request.form.get("full_name", "").strip()
+        phone = request.form.get("phone", "").strip()
+        profile["full_name"] = full_name
+        profile["phone"] = phone
+
+        if not full_name or not phone:
+            flash("Name and phone number cannot be blank.")
+        elif len(full_name) > 100:
+            flash("Name must be 100 characters or fewer.")
+        elif len(phone) > 15:
+            flash("Phone number must be 15 characters or fewer.")
+        else:
+            with engine.begin() as conn:
+                updated_profile = conn.execute(
+                    text("""
+                        UPDATE users
+                        SET full_name = :full_name, phone = :phone
+                        WHERE auth_user_id = :auth_user_id
+                        RETURNING full_name
+                    """),
+                    {
+                        "auth_user_id": auth_user_id,
+                        "full_name": full_name,
+                        "phone": phone,
+                    },
+                ).mappings().first()
+
+            if not updated_profile:
+                app.logger.error(
+                    "Could not update profile for authenticated user %s.",
+                    session["user_id"],
+                )
+                flash("Your profile could not be updated. Please try again.")
+            else:
+                session["full_name"] = updated_profile["full_name"]
+                flash("Profile updated.", "success")
+                return redirect(url_for("profile_page"))
+
+    return render_template(
+        "profile.html",
+        profile=profile,
+        home_endpoint=ROLE_HOME_ENDPOINTS[session["role"]],
+    )
+
+
+@app.route("/logout", methods=["POST"])
+@login_required
+def logout():
+    session.clear()
+    flash("You have been signed out.", "success")
+    return redirect(url_for("login"))
 
 
 @app.route("/register", methods=["GET", "POST"])

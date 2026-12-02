@@ -1,0 +1,6 @@
+<div class="account-toolbar">
+  <a class="account-link" href="{{ url_for('profile_page') }}">
+    <span class="account-avatar" aria-hidden="true">{{ session.get("full_name", "U")[:1]|upper }}</span>
+    <span>{{ session.get("full_name", "Profile") }}</span>
+  </a>
+</div>
