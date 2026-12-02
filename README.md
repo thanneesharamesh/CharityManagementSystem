@@ -37,10 +37,29 @@ The proposed Charity Management System is a web-based application designed to su
 * ![Flask](https://img.shields.io/badge/flask-%23000.svg?style=for-the-badge&logo=flask&logoColor=white)
 * ![SQLite](https://img.shields.io/badge/sqlite-%2307405e.svg?style=for-the-badge&logo=sqlite&logoColor=white)
 
+### Authentication Setup
+
+User credentials are managed by Supabase Auth. PostgreSQL stores only application
+profile details; it does not store passwords. Configure these values in `.env`:
+
+```env
+SUPABASE_URL=https://your-project.supabase.co
+SUPABASE_KEY=your-supabase-publishable-or-anon-key
+DATABASE_URL=your-postgresql-connection-url
+SECRET_KEY=your-flask-secret-key
+```
+
+Use the Supabase project's publishable (or legacy anon) key, never its
+`service_role` key. Install dependencies with `pip install -r requirements.txt`.
+Running `python app.py` initializes the profile table and removes the legacy
+local password-hash column. Existing profile data is retained. Existing users
+must create a Supabase Auth account with the same email; when email confirmation
+is enabled, their profile is linked after they confirm and sign in.
+
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
 ## Roadmap
-- [ ] UI Draft
+- [x] UI Draft
 - [ ] Database Initialization
 
 [Propose Features](https://github.com/thanneesharamesh/CharityManagementSystem/issues/new?labels=enhancement&template=feature-request---.md)

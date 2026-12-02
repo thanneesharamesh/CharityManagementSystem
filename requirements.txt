@@ -2,3 +2,4 @@ Flask
 SQLAlchemy
 psycopg[binary]
 python-dotenv
+supabase
