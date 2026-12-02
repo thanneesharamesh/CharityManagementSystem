@@ -80,41 +80,6 @@ body {
   font-weight: 600;
 }
 
-.role-switch {
-  display: flex;
-  gap: 4px;
-  margin-bottom: 12px;
-  padding: 4px;
-  border-radius: 8px;
-  background-color: #1e293b;
-}
-
-.role-btn {
-  flex: 1;
-  padding: 7px 4px;
-  border-radius: 6px;
-  color: #cbd5e1;
-  font-size: 0.78rem;
-  font-weight: 600;
-  text-align: center;
-  text-decoration: none;
-  transition: background-color 0.15s ease, color 0.15s ease;
-}
-
-.role-btn:hover {
-  color: #ffffff;
-}
-
-.role-btn.active {
-  background-color: #2563eb;
-  color: #ffffff;
-}
-
-.role-btn:focus-visible {
-  outline: 2px solid #60a5fa;
-  outline-offset: 2px;
-}
-
 .main-content {
   flex: 1;
   min-width: 0;

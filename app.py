@@ -1,8 +1,9 @@
 import os
-from dotenv import load_dotenv
 from datetime import datetime, timezone
+from functools import wraps
 from uuid import UUID
 
+from dotenv import load_dotenv
 from flask import Flask, render_template, request, redirect, url_for, flash, session
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
@@ -11,6 +12,10 @@ from supabase import create_client
 from supabase_auth.errors import AuthApiError
 
 APP_NAME = "Charity Management"
+ROLE_HOME_ENDPOINTS = {
+    "User": "donate_page",
+    "Admin": "donor_beneficiary_management_page",
+}
 
 load_dotenv()
 
@@ -48,6 +53,30 @@ app = Flask(__name__)
 app.config["SECRET_KEY"] = secret_key
 
 
+def role_required(required_role):
+    def decorator(view):
+        @wraps(view)
+        def wrapped(*args, **kwargs):
+            if not session.get("user_id"):
+                return redirect(url_for("login"))
+
+            role = session.get("role")
+            home_endpoint = ROLE_HOME_ENDPOINTS.get(role)
+            if not home_endpoint:
+                session.clear()
+                return redirect(url_for("login"))
+
+            if role != required_role:
+                flash("You do not have permission to access that page.")
+                return redirect(url_for(home_endpoint))
+
+            return view(*args, **kwargs)
+
+        return wrapped
+
+    return decorator
+
+
 def init_db():
     with engine.begin() as conn:
         conn.execute(text("""
@@ -75,10 +104,18 @@ def init_db():
 
 @app.route("/")
 def index():
+    home_endpoint = ROLE_HOME_ENDPOINTS.get(session.get("role"))
+    if session.get("user_id") and home_endpoint:
+        return redirect(url_for(home_endpoint))
     return redirect(url_for("login"))
 
 @app.route("/login", methods=["GET", "POST"])
 def login():
+    if request.method == "GET":
+        home_endpoint = ROLE_HOME_ENDPOINTS.get(session.get("role"))
+        if session.get("user_id") and home_endpoint:
+            return redirect(url_for(home_endpoint))
+
     if request.method == "POST":
         email = request.form.get("email", "").strip()
         password = request.form.get("password", "")
@@ -107,7 +144,11 @@ def login():
 
         with engine.connect() as conn:
             row = conn.execute(
-                text("SELECT full_name FROM users WHERE auth_user_id = :auth_user_id"),
+                text("""
+                    SELECT full_name, role
+                    FROM users
+                    WHERE auth_user_id = :auth_user_id
+                """),
                 {"auth_user_id": UUID(auth_user.id)},
             ).mappings().first()
 
@@ -118,7 +159,7 @@ def login():
                         UPDATE users
                         SET auth_user_id = :auth_user_id
                         WHERE email = :email AND auth_user_id IS NULL
-                        RETURNING full_name
+                        RETURNING full_name, role
                     """),
                     {
                         "auth_user_id": UUID(auth_user.id),
@@ -134,34 +175,52 @@ def login():
             flash("Your account profile could not be found. Please contact support.")
             return render_template("login.html", app_name=APP_NAME)
 
+        role = row["role"].strip().title()
+        home_endpoint = ROLE_HOME_ENDPOINTS.get(role)
+        if not home_endpoint:
+            app.logger.error(
+                "Authenticated user %s has unsupported application role %s.",
+                auth_user.id,
+                row["role"],
+            )
+            flash("Your account role is not configured. Please contact support.")
+            return render_template("login.html", app_name=APP_NAME)
+
         session.clear()
         session["user_id"] = str(auth_user.id)
         session["full_name"] = row["full_name"]
-        return redirect(url_for("donate_page", full_name=row["full_name"]))
+        session["role"] = role
+        return redirect(url_for(home_endpoint))
 
     return render_template("login.html", app_name=APP_NAME)
 
 @app.route("/donate")
+@role_required("User")
 def donate_page():
     return render_template("donate.html")
 
 @app.route("/assistance-distribution")
+@role_required("Admin")
 def assistance_distribution_page():
     return render_template("assistance-distribution.html")
 
 @app.route("/donor-beneficiary-management")
+@role_required("Admin")
 def donor_beneficiary_management_page():
     return render_template("donor-beneficiary-management.html")
 
 @app.route("/fundraising-campaign")
+@role_required("Admin")
 def fundraising_campaign_page():
     return render_template("fundraising-campaign.html")
 
 @app.route("/request-aid")
+@role_required("User")
 def request_aid_page():
     return render_template("request-aid.html")
 
 @app.route("/volunteer-registration")
+@role_required("User")
 def volunteer_registration_page():
     return render_template("volunteer-registration.html")
 
