@@ -54,7 +54,37 @@
           </div>
 
           <div class="card">
-            <div class="card-title">My Submitted Aid Requests</div>
+            <div class="table-toolbar">
+              <div class="card-title" style="margin-bottom: 0;">My Submitted Aid Requests</div>
+              <div class="table-filters" aria-label="Aid request filters">
+                <label class="sr-only" for="request-search">Search aid requests</label>
+                <input type="search" id="request-search" class="search-input" placeholder="Search request ID or assistance...">
+                <label class="sr-only" for="request-type-filter">Assistance type</label>
+                <select id="request-type-filter" class="filter-select">
+                  <option value="">All assistance types</option>
+                  <option>Food Pack</option>
+                  <option>Medical Kit</option>
+                  <option>Hygiene Kit</option>
+                  <option>Cash Voucher</option>
+                </select>
+                <label class="sr-only" for="request-status-filter">Request status</label>
+                <select id="request-status-filter" class="filter-select">
+                  <option value="">All statuses</option>
+                  <option>Pending Review</option>
+                  <option>Approved</option>
+                </select>
+                <label class="sr-only" for="request-date-from">From date</label>
+                <input type="date" id="request-date-from" class="filter-date" aria-label="From date">
+                <label class="sr-only" for="request-date-to">To date</label>
+                <input type="date" id="request-date-to" class="filter-date" aria-label="To date">
+                <label class="sr-only" for="request-sort">Sort aid requests</label>
+                <select id="request-sort" class="filter-select">
+                  <option value="latest">Latest</option>
+                  <option value="oldest">Oldest</option>
+                </select>
+                <button type="button" id="request-reset" class="btn btn-secondary btn-sm">Reset</button>
+              </div>
+            </div>
             <div class="table-wrap">
               <table>
                 <thead>
@@ -66,8 +96,8 @@
                     <th>Actions</th>
                   </tr>
                 </thead>
-                <tbody>
-                  <tr>
+                <tbody id="request-rows">
+                  <tr data-request-row data-date="2026-11-23">
                     <td>REQ-204</td>
                     <td>Food Pack (2 units)</td>
                     <td>2026-11-23</td>
@@ -77,7 +107,7 @@
                       <button type="button" class="btn btn-sm btn-delete">Cancel</button>
                     </td>
                   </tr>
-                  <tr>
+                  <tr data-request-row data-date="2026-11-10">
                     <td>REQ-198</td>
                     <td>Hygiene Kit (1 unit)</td>
                     <td>2026-11-10</td>
@@ -86,8 +116,15 @@
                       <button type="button" class="btn btn-sm btn-disabled" disabled>Reviewed</button>
                     </td>
                   </tr>
+                  <tr id="request-empty-state" hidden>
+                    <td colspan="5">No aid requests match these filters.</td>
+                  </tr>
                 </tbody>
               </table>
+            </div>
+            <div class="table-pagination">
+              <p id="request-pagination-summary" class="pagination-summary" aria-live="polite"></p>
+              <nav id="request-pagination" class="pagination" aria-label="Aid request pages"></nav>
             </div>
           </div>
         </section>
@@ -95,5 +132,98 @@
       </div>
     </main>
   </div>
+  <script>
+    const requestRows = Array.from(document.querySelectorAll("[data-request-row]"));
+    const requestPageSize = 10;
+    let requestCurrentPage = 1;
+
+    const renderAidRequests = () => {
+      const search = document.getElementById("request-search").value.trim().toLowerCase();
+      const type = document.getElementById("request-type-filter").value.toLowerCase();
+      const status = document.getElementById("request-status-filter").value.toLowerCase();
+      const dateFrom = document.getElementById("request-date-from").value;
+      const dateTo = document.getElementById("request-date-to").value;
+      const sortOrder = document.getElementById("request-sort").value;
+
+      const matchingRows = requestRows.filter(row => {
+        const requestId = row.cells[0].textContent.toLowerCase();
+        const assistanceType = row.cells[1].textContent.trim().toLowerCase();
+        const requestStatus = row.cells[3].textContent.trim().toLowerCase();
+        const date = row.dataset.date;
+        return (!search || requestId.includes(search) || assistanceType.includes(search))
+          && (!type || assistanceType.startsWith(type))
+          && (!status || requestStatus === status)
+          && (!dateFrom || date >= dateFrom)
+          && (!dateTo || date <= dateTo);
+      });
+
+      matchingRows.sort((first, second) => {
+        const comparison = first.dataset.date.localeCompare(second.dataset.date);
+        return sortOrder === "latest" ? -comparison : comparison;
+      });
+
+      const pageCount = Math.max(1, Math.ceil(matchingRows.length / requestPageSize));
+      requestCurrentPage = Math.min(requestCurrentPage, pageCount);
+      const firstIndex = (requestCurrentPage - 1) * requestPageSize;
+      const pageRows = matchingRows.slice(firstIndex, firstIndex + requestPageSize);
+
+      requestRows.forEach(row => {
+        row.hidden = !pageRows.includes(row);
+      });
+      const emptyState = document.getElementById("request-empty-state");
+      const tableBody = document.getElementById("request-rows");
+      pageRows.forEach(row => tableBody.insertBefore(row, emptyState));
+      emptyState.hidden = matchingRows.length > 0;
+
+      const summaryStart = matchingRows.length ? firstIndex + 1 : 0;
+      const summaryEnd = Math.min(firstIndex + requestPageSize, matchingRows.length);
+      document.getElementById("request-pagination-summary").textContent =
+        `Showing ${summaryStart}–${summaryEnd} of ${matchingRows.length} entries`;
+
+      const pagination = document.getElementById("request-pagination");
+      pagination.replaceChildren();
+      const addPageButton = (label, page, disabled, active) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = `page-btn${active ? " active" : ""}`;
+        button.textContent = label;
+        button.disabled = disabled;
+        if (active) button.setAttribute("aria-current", "page");
+        button.addEventListener("click", () => {
+          requestCurrentPage = page;
+          renderAidRequests();
+        });
+        pagination.appendChild(button);
+      };
+
+      addPageButton("Previous", Math.max(1, requestCurrentPage - 1), requestCurrentPage === 1, false);
+      for (let page = 1; page <= pageCount; page += 1) {
+        addPageButton(String(page), page, false, page === requestCurrentPage);
+      }
+      addPageButton("Next", Math.min(pageCount, requestCurrentPage + 1), requestCurrentPage === pageCount, false);
+    };
+
+    ["request-search", "request-type-filter", "request-status-filter",
+      "request-date-from", "request-date-to", "request-sort"].forEach(id => {
+      const filter = document.getElementById(id);
+      filter.addEventListener(id === "request-search" ? "input" : "change", () => {
+        requestCurrentPage = 1;
+        renderAidRequests();
+      });
+    });
+
+    document.getElementById("request-reset").addEventListener("click", () => {
+      document.getElementById("request-search").value = "";
+      document.getElementById("request-type-filter").value = "";
+      document.getElementById("request-status-filter").value = "";
+      document.getElementById("request-date-from").value = "";
+      document.getElementById("request-date-to").value = "";
+      document.getElementById("request-sort").value = "latest";
+      requestCurrentPage = 1;
+      renderAidRequests();
+    });
+
+    renderAidRequests();
+  </script>
 </body>
 </html>
