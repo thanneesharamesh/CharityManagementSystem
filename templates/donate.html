@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Charity Management System</title>
+  <title>Donate | Charity Management</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
 </head>
 <body>
@@ -14,187 +14,369 @@
         <p>Centralised Non-Profit Portal</p>
       </div>
       <div class="nav-group-label">User Modules</div>
-      <a href="{{url_for('request_aid_page')}}" class="nav-item">Request Aid</a>
-      <a href="{{url_for('volunteer_registration_page')}}" class="nav-item">Volunteer Registration</a>
-      <a href="{{url_for('donate_page')}}" class="nav-item active" aria-current="page">Donate</a>
+      <a href="{{ url_for('request_aid_page') }}" class="nav-item">Request Aid</a>
+      <a href="{{ url_for('volunteer_registration_page') }}" class="nav-item">Volunteer Registration</a>
+      <a href="{{ url_for('donate_page') }}" class="nav-item active" aria-current="page">Donate</a>
     </aside>
 
     <main class="main-content">
       <div class="module-wrapper">
         {% include "_account_toolbar.html" %}
         <div class="page-header">
-          <h2>Donate</h2>
-          <p>Submit financial or non-financial donations to active charitable campaigns and track or manage your pending contributions.</p>
+          <h2>Make a Donation</h2>
+          <p>Choose a campaign and donation type, then review your donation details.</p>
         </div>
 
-        <!-- Submit Donation Form -->
-        <div class="card">
-          <div class="card-title">Make a New Donation</div>
-          <form>
-            <div class="form-grid">
-              <div class="form-group">
-                <label for="user-campaign">Select Charitable Campaign</label>
-                <select id="user-campaign">
-                  <option>General</option>
-                  <option>Penang Flood Relief Fund</option>
-                  <option>Community Food Bank Drive</option>
-                  <option>Back-to-School Youth Support</option>
-                  <option>Medical Aid for Seniors</option>
-                </select>
-              </div>
-              <div class="form-group">
-                <label for="user-don-type">Donation Type</label>
-                <select id="user-don-type">
-                  <option>Financial Donation</option>
-                  <option>Non-Financial (Food / Clothing / Supplies)</option>
-                </select>
-              </div>
-              <div class="form-group">
-                <label for="user-don-amount">Amount (RM) if Financial</label>
-                <input type="number" id="user-don-amount" min="1" placeholder="e.g. 100">
-              </div>
-              <div class="form-group">
-                <label for="user-don-date">Preferred Date</label>
-                <input type="date" id="user-don-date">
-              </div>
-              <div class="form-group full-width">
-                <label for="user-don-notes">Item Description / Remarks (for Non-Financial or Notes)</label>
-                <textarea id="user-don-notes" placeholder="e.g. 10kg rice, canned food, or delivery/drop-off notes..."></textarea>
-              </div>
+        <section class="card donation-wizard" aria-labelledby="donation-form-title">
+          <div class="donation-wizard-heading">
+            <div>
+              <h3 class="card-title" id="donation-form-title">New donation</h3>
+              <p class="donation-step-caption" id="donation-step-caption">Step 1 of 3</p>
             </div>
-            <div class="form-actions">
-              <button type="submit" class="btn btn-primary">Submit Donation</button>
-              <button type="reset" class="btn btn-secondary">Reset Form</button>
+          </div>
+
+          <ol class="donation-progress" aria-label="Donation progress">
+            <li class="is-current" data-step-indicator="0" aria-current="step">
+              <span class="donation-step-number">1</span>
+              <span>Campaign &amp; type</span>
+            </li>
+            <li data-step-indicator="1">
+              <span class="donation-step-number">2</span>
+              <span>Donation details</span>
+            </li>
+            <li data-step-indicator="2">
+              <span class="donation-step-number">3</span>
+              <span>Review</span>
+            </li>
+          </ol>
+
+          <form id="donation-wizard-form" novalidate>
+            <section class="donation-step-panel" data-step="0" aria-labelledby="donation-step-one">
+              <h4 class="donation-step-title" id="donation-step-one" tabindex="-1">What would you like to support?</h4>
+              <div class="form-grid">
+                <div class="form-group full-width">
+                  <label for="user-campaign">Charitable campaign</label>
+                  <select id="user-campaign" name="campaign" required>
+                    <option value="">Choose a campaign</option>
+                    <option>General</option>
+                    <option>Penang Flood Relief Fund</option>
+                    <option>Community Food Bank Drive</option>
+                    <option>Back-to-School Youth Support</option>
+                    <option>Medical Aid for Seniors</option>
+                  </select>
+                </div>
+
+                <fieldset class="donation-type-fieldset form-group full-width">
+                  <legend>Donation type</legend>
+                  <div class="donation-type-options">
+                    <label class="donation-type-option">
+                      <input type="radio" name="donation_type" value="Financial" required>
+                      <span class="donation-type-copy">
+                        <strong>Financial</strong>
+                        <span>Contribute money to the campaign.</span>
+                      </span>
+                    </label>
+                    <label class="donation-type-option">
+                      <input type="radio" name="donation_type" value="Non-Financial" required>
+                      <span class="donation-type-copy">
+                        <strong>Non-financial</strong>
+                        <span>Donate food, clothing, or other supplies.</span>
+                      </span>
+                    </label>
+                  </div>
+                </fieldset>
+              </div>
+            </section>
+
+            <section class="donation-step-panel" data-step="1" aria-labelledby="donation-step-two" hidden>
+              <h4 class="donation-step-title" id="donation-step-two" tabindex="-1">Add your donation details</h4>
+              <div class="form-grid">
+                <div class="form-group full-width" id="financial-fields" hidden>
+                  <label for="user-don-amount">Donation amount (RM)</label>
+                  <input type="number" id="user-don-amount" name="amount" min="1" step="0.01" placeholder="e.g. 100.00">
+                </div>
+
+                <div class="form-group full-width" id="non-financial-fields" hidden>
+                  <label for="user-don-items">What items would you like to donate?</label>
+                  <textarea id="user-don-items" name="items" placeholder="Describe the items and quantities, e.g. 10 kg rice and 2 boxes of canned food"></textarea>
+                </div>
+
+                <div class="form-group">
+                  <label for="user-don-date">Preferred donation date</label>
+                  <input type="date" id="user-don-date" name="preferred_date" required>
+                </div>
+
+                <div class="form-group full-width">
+                  <label for="user-don-notes">Additional notes <span class="field-optional">(optional)</span></label>
+                  <textarea id="user-don-notes" name="notes" placeholder="Add any useful notes for the charity"></textarea>
+                </div>
+              </div>
+            </section>
+
+            <section class="donation-step-panel" data-step="2" aria-labelledby="donation-step-three" hidden>
+              <h4 class="donation-step-title" id="donation-step-three" tabindex="-1">Review your donation</h4>
+              <p class="donation-review-intro">Please check these details before finishing.</p>
+              <dl class="donation-review-list">
+                <div><dt>Campaign</dt><dd id="review-campaign"></dd></div>
+                <div><dt>Donation type</dt><dd id="review-type"></dd></div>
+                <div id="review-amount-row" hidden><dt>Amount</dt><dd id="review-amount"></dd></div>
+                <div id="review-items-row" hidden><dt>Items</dt><dd id="review-items"></dd></div>
+                <div><dt>Preferred date</dt><dd id="review-date"></dd></div>
+                <div id="review-notes-row" hidden><dt>Additional notes</dt><dd id="review-notes"></dd></div>
+              </dl>
+            </section>
+
+            <div class="donation-wizard-feedback" id="donation-wizard-feedback" role="status" hidden></div>
+            <div class="form-actions donation-wizard-actions">
+              <button type="button" class="btn btn-secondary" id="donation-previous" hidden>Back</button>
+              <button type="button" class="btn btn-primary" id="donation-next">Continue</button>
+              <button type="submit" class="btn btn-primary" id="donation-finish" hidden>Finish preview</button>
             </div>
           </form>
-        </div>
+        </section>
 
-        <div class="card">
-          <div class="card-title">Update Pending Donation</div>
-          <form>
-            <div class="form-grid">
-              <div class="form-group">
-                <label for="edit-don-id">Pending Donation ID</label>
-                <select id="user-campaign">
-                  <option>DON-19830</option>
-                  <option>DON-9999</option>
-                  <option>DON-1111</option>
-                </select>
+        <details class="donation-secondary-section">
+          <summary>Update a pending donation</summary>
+          <div class="card donation-secondary-card">
+            <form>
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="edit-don-id">Pending donation</label>
+                  <select id="edit-don-id">
+                    <option>DON-19830</option>
+                    <option>DON-9999</option>
+                    <option>DON-1111</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="edit-don-campaign">Campaign</label>
+                  <select id="edit-don-campaign">
+                    <option selected>Community Food Bank Drive</option>
+                    <option>Penang Flood Relief Fund</option>
+                    <option>Back-to-School Youth Support</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="edit-don-details">Updated amount or item details</label>
+                  <input type="text" id="edit-don-details" value="10 Boxes Canned Food &amp; Rice">
+                </div>
               </div>
-              <div class="form-group">
-                <label for="edit-don-campaign">Campaign</label>
-                <select id="edit-don-campaign">
-                  <option selected>Community Food Bank Drive</option>
-                  <option>Penang Flood Relief Fund</option>
-                  <option>Back-to-School Youth Support</option>
-                </select>
+              <div class="form-actions">
+                <button type="submit" class="btn btn-primary">Save Changes</button>
+                <button type="button" class="btn btn-delete">Cancel Donation</button>
               </div>
-              <div class="form-group">
-                <label for="edit-don-details">Updated Amount / Item Details</label>
-                <input type="text" id="edit-don-details" value="10 Boxes Canned Food &amp; Rice">
-              </div>
-            </div>
-            <div class="form-actions">
-              <button type="submit" class="btn btn-primary">Save Changes</button>
-              <button type="button" class="btn btn-delete">Cancel Donation</button>
-            </div>
-          </form>
-        </div>
+            </form>
+          </div>
+        </details>
 
-        <div class="card">
-          <div class="table-toolbar">
-            <div class="card-title" style="margin-bottom: 0;">My Donation History</div>
-            <div class="table-filters" aria-label="Donation history filters">
-              <label class="sr-only" for="history-search">Search donations</label>
-              <input type="search" id="history-search" class="search-input" placeholder="Search donation or campaign...">
-              <label class="sr-only" for="history-type">Donation type</label>
-              <select id="history-type" class="filter-select">
-                <option value="">All types</option>
-                <option>Financial</option>
-                <option>Non-Financial</option>
-              </select>
-              <label class="sr-only" for="history-status">Donation status</label>
-              <select id="history-status" class="filter-select">
-                <option value="">All statuses</option>
-                <option>Pending Verification</option>
-                <option>Verified</option>
-              </select>
-              <label class="sr-only" for="history-date-from">From date</label>
-              <input type="date" id="history-date-from" class="filter-date" aria-label="From date">
-              <label class="sr-only" for="history-date-to">To date</label>
-              <input type="date" id="history-date-to" class="filter-date" aria-label="To date">
-              <label class="sr-only" for="history-sort">Sort donation history</label>
-              <select id="history-sort" class="filter-select">
-                <option>Latest</option>
-                <option>Oldest</option>
-              </select>
-              <button type="button" class="btn btn-secondary btn-sm">Reset</button>
+        <details class="donation-secondary-section">
+          <summary>My donation history</summary>
+          <div class="card donation-secondary-card">
+            <div class="table-toolbar">
+              <div class="card-title" style="margin-bottom: 0;">Donation history</div>
+              <div class="table-filters" aria-label="Donation history filters">
+                <label class="sr-only" for="history-search">Search donations</label>
+                <input type="search" id="history-search" class="search-input" placeholder="Search donation or campaign...">
+                <label class="sr-only" for="history-type">Donation type</label>
+                <select id="history-type" class="filter-select">
+                  <option value="">All types</option>
+                  <option>Financial</option>
+                  <option>Non-Financial</option>
+                </select>
+                <label class="sr-only" for="history-status">Donation status</label>
+                <select id="history-status" class="filter-select">
+                  <option value="">All statuses</option>
+                  <option>Pending Verification</option>
+                  <option>Verified</option>
+                </select>
+                <label class="sr-only" for="history-date-from">From date</label>
+                <input type="date" id="history-date-from" class="filter-date" aria-label="From date">
+                <label class="sr-only" for="history-date-to">To date</label>
+                <input type="date" id="history-date-to" class="filter-date" aria-label="To date">
+                <label class="sr-only" for="history-sort">Sort donation history</label>
+                <select id="history-sort" class="filter-select">
+                  <option>Latest</option>
+                  <option>Oldest</option>
+                </select>
+                <button type="button" class="btn btn-secondary btn-sm">Reset</button>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Donation ID</th>
+                    <th>Campaign</th>
+                    <th>Type</th>
+                    <th>Amount / Details</th>
+                    <th>Date</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>DON-1045</td>
+                    <td>Community Food Bank Drive</td>
+                    <td><span class="badge badge-yellow">Non-Financial</span></td>
+                    <td>10 Boxes Canned Food &amp; Rice</td>
+                    <td>2026-11-19</td>
+                    <td><span class="badge badge-yellow">Pending Verification</span></td>
+                    <td class="actions-cell">
+                      <button type="button" class="btn btn-sm btn-edit">Update</button>
+                      <button type="button" class="btn btn-sm btn-delete">Cancel</button>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>DON-1038</td>
+                    <td>Penang Flood Relief Fund</td>
+                    <td><span class="badge badge-blue">Financial</span></td>
+                    <td>RM 200.00</td>
+                    <td>2026-11-12</td>
+                    <td><span class="badge badge-green">Verified</span></td>
+                    <td class="actions-cell">
+                      <button type="button" class="btn btn-sm btn-disabled" disabled>Locked</button>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>DON-1019</td>
+                    <td>Back-to-School Youth Support</td>
+                    <td><span class="badge badge-blue">Financial</span></td>
+                    <td>RM 150.00</td>
+                    <td>2026-10-28</td>
+                    <td><span class="badge badge-green">Verified</span></td>
+                    <td class="actions-cell">
+                      <button type="button" class="btn btn-sm btn-disabled" disabled>Locked</button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="table-pagination">
+              <p class="pagination-summary">Showing 1–10 of 24 entries</p>
+              <nav class="pagination" aria-label="Donation history pages">
+                <button type="button" class="page-btn" disabled>Previous</button>
+                <button type="button" class="page-btn active" aria-current="page">1</button>
+                <button type="button" class="page-btn">2</button>
+                <button type="button" class="page-btn">3</button>
+                <button type="button" class="page-btn">Next</button>
+              </nav>
             </div>
           </div>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Donation ID</th>
-                  <th>Campaign</th>
-                  <th>Type</th>
-                  <th>Amount / Details</th>
-                  <th>Date</th>
-                  <th>Status</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td>DON-1045</td>
-                  <td>Community Food Bank Drive</td>
-                  <td><span class="badge badge-yellow">Non-Financial</span></td>
-                  <td>10 Boxes Canned Food &amp; Rice</td>
-                  <td>2026-11-19</td>
-                  <td><span class="badge badge-yellow">Pending Verification</span></td>
-                  <td class="actions-cell">
-                    <button type="button" class="btn btn-sm btn-edit">Update</button>
-                    <button type="button" class="btn btn-sm btn-delete">Cancel</button>
-                  </td>
-                </tr>
-                <tr>
-                  <td>DON-1038</td>
-                  <td>Penang Flood Relief Fund</td>
-                  <td><span class="badge badge-blue">Financial</span></td>
-                  <td>RM 200.00</td>
-                  <td>2026-11-12</td>
-                  <td><span class="badge badge-green">Verified</span></td>
-                  <td class="actions-cell">
-                    <button type="button" class="btn btn-sm btn-disabled" disabled>Locked</button>
-                  </td>
-                </tr>
-                <tr>
-                  <td>DON-1019</td>
-                  <td>Back-to-School Youth Support</td>
-                  <td><span class="badge badge-blue">Financial</span></td>
-                  <td>RM 150.00</td>
-                  <td>2026-10-28</td>
-                  <td><span class="badge badge-green">Verified</span></td>
-                  <td class="actions-cell">
-                    <button type="button" class="btn btn-sm btn-disabled" disabled>Locked</button>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-          <div class="table-pagination">
-            <p class="pagination-summary">Showing 1–10 of 24 entries</p>
-            <nav class="pagination" aria-label="Donation history pages">
-              <button type="button" class="page-btn" disabled>Previous</button>
-              <button type="button" class="page-btn active" aria-current="page">1</button>
-              <button type="button" class="page-btn">2</button>
-              <button type="button" class="page-btn">3</button>
-              <button type="button" class="page-btn">Next</button>
-            </nav>
-          </div>
-        </div>
+        </details>
       </div>
     </main>
   </div>
+
+  <script>
+    (() => {
+      const form = document.getElementById("donation-wizard-form");
+      const steps = Array.from(form.querySelectorAll(".donation-step-panel"));
+      const indicators = Array.from(document.querySelectorAll("[data-step-indicator]"));
+      const previousButton = document.getElementById("donation-previous");
+      const nextButton = document.getElementById("donation-next");
+      const finishButton = document.getElementById("donation-finish");
+      const caption = document.getElementById("donation-step-caption");
+      const feedback = document.getElementById("donation-wizard-feedback");
+      const typeInputs = Array.from(form.querySelectorAll('input[name="donation_type"]'));
+      const amountInput = document.getElementById("user-don-amount");
+      const itemsInput = document.getElementById("user-don-items");
+      let currentStep = 0;
+
+      const selectedType = () => typeInputs.find((input) => input.checked)?.value || "";
+
+      const updateDetailsFields = () => {
+        const type = selectedType();
+        const financialFields = document.getElementById("financial-fields");
+        const nonFinancialFields = document.getElementById("non-financial-fields");
+        financialFields.hidden = type !== "Financial";
+        nonFinancialFields.hidden = type !== "Non-Financial";
+        amountInput.required = type === "Financial";
+        itemsInput.required = type === "Non-Financial";
+      };
+
+      const updateReview = () => {
+        const type = selectedType();
+        document.getElementById("review-campaign").textContent =
+          document.getElementById("user-campaign").value;
+        document.getElementById("review-type").textContent = type;
+        document.getElementById("review-date").textContent =
+          document.getElementById("user-don-date").value;
+
+        const amountRow = document.getElementById("review-amount-row");
+        const itemsRow = document.getElementById("review-items-row");
+        amountRow.hidden = type !== "Financial";
+        itemsRow.hidden = type !== "Non-Financial";
+        document.getElementById("review-amount").textContent =
+          `RM ${Number(amountInput.value).toFixed(2)}`;
+        document.getElementById("review-items").textContent = itemsInput.value;
+
+        const notes = document.getElementById("user-don-notes").value.trim();
+        const notesRow = document.getElementById("review-notes-row");
+        notesRow.hidden = !notes;
+        document.getElementById("review-notes").textContent = notes;
+      };
+
+      const showStep = (stepIndex) => {
+        currentStep = stepIndex;
+        steps.forEach((step, index) => {
+          step.hidden = index !== currentStep;
+        });
+        indicators.forEach((indicator, index) => {
+          indicator.classList.toggle("is-current", index === currentStep);
+          indicator.classList.toggle("is-complete", index < currentStep);
+          if (index === currentStep) {
+            indicator.setAttribute("aria-current", "step");
+          } else {
+            indicator.removeAttribute("aria-current");
+          }
+        });
+
+        caption.textContent = `Step ${currentStep + 1} of ${steps.length}`;
+        previousButton.hidden = currentStep === 0;
+        nextButton.hidden = currentStep === steps.length - 1;
+        finishButton.hidden = currentStep !== steps.length - 1;
+        feedback.hidden = true;
+        if (currentStep === steps.length - 1) {
+          updateReview();
+        }
+        steps[currentStep].querySelector(".donation-step-title").focus();
+      };
+
+      const validateCurrentStep = () => {
+        const invalidField = steps[currentStep].querySelector(":invalid");
+        if (invalidField) {
+          invalidField.reportValidity();
+          return false;
+        }
+        return true;
+      };
+
+      typeInputs.forEach((input) => input.addEventListener("change", updateDetailsFields));
+
+      nextButton.addEventListener("click", () => {
+        if (validateCurrentStep()) {
+          showStep(currentStep + 1);
+        }
+      });
+
+      previousButton.addEventListener("click", () => {
+        showStep(currentStep - 1);
+      });
+
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        if (!validateCurrentStep()) {
+          return;
+        }
+        feedback.textContent =
+          "Preview complete. This donation has not been saved because the form is not connected to the database yet.";
+        feedback.hidden = false;
+      });
+
+      updateDetailsFields();
+      showStep(0);
+    })();
+  </script>
 </body>
 </html>
