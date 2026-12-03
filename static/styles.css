@@ -148,8 +148,7 @@ body {
 }
 
 .donation-wizard {
-  max-width: 820px;
-  margin-bottom: 28px;
+  margin-bottom: 0;
 }
 
 .donation-wizard-heading {
@@ -318,14 +317,14 @@ body {
   font-size: 0.88rem;
 }
 
-.donation-secondary-section {
+.donation-section {
   margin-bottom: 14px;
   border: 1px solid #e2e8f0;
   border-radius: 10px;
   background-color: #ffffff;
 }
 
-.donation-secondary-section > summary {
+.donation-section > summary {
   padding: 16px 20px;
   color: #334155;
   font-size: 0.95rem;
@@ -333,11 +332,11 @@ body {
   cursor: pointer;
 }
 
-.donation-secondary-section[open] > summary {
+.donation-section[open] > summary {
   border-bottom: 1px solid #e2e8f0;
 }
 
-.donation-secondary-card {
+.donation-section-content {
   margin: 0;
   border: 0;
 }
