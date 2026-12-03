@@ -85,7 +85,31 @@
         </div>
 
         <div class="card">
-          <div class="card-title">Distribution Records</div>
+          <div class="table-toolbar">
+            <div class="card-title" style="margin-bottom: 0;">Distribution Records</div>
+            <div class="table-filters" aria-label="Distribution record filters">
+              <label class="sr-only" for="distribution-search">Search distribution records</label>
+              <input type="search" id="distribution-search" class="search-input" placeholder="Search record ID or beneficiary...">
+              <label class="sr-only" for="distribution-type-filter">Assistance type</label>
+              <select id="distribution-type-filter" class="filter-select">
+                <option value="">All assistance types</option>
+                <option>Food Pack</option>
+                <option>Medical Kit</option>
+                <option>Hygiene Kit</option>
+                <option>Cash Voucher</option>
+              </select>
+              <label class="sr-only" for="distribution-date-from">From date</label>
+              <input type="date" id="distribution-date-from" class="filter-date" aria-label="From date">
+              <label class="sr-only" for="distribution-date-to">To date</label>
+              <input type="date" id="distribution-date-to" class="filter-date" aria-label="To date">
+              <label class="sr-only" for="distribution-sort">Sort distribution records</label>
+              <select id="distribution-sort" class="filter-select">
+                <option value="latest">Latest</option>
+                <option value="oldest">Oldest</option>
+              </select>
+              <button type="button" id="distribution-reset" class="btn btn-secondary btn-sm">Reset</button>
+            </div>
+          </div>
           <div class="table-wrap">
             <table>
               <thead>
@@ -98,8 +122,8 @@
                   <th>Actions</th>
                 </tr>
               </thead>
-              <tbody>
-                <tr>
+              <tbody id="distribution-record-rows">
+                <tr data-distribution-record data-date="2026-11-18">
                   <td>DIST-001</td>
                   <td>Ahmad bin Ali</td>
                   <td>Food Pack</td>
@@ -111,7 +135,7 @@
                     <button type="button" class="btn btn-sm btn-delete">Delete</button>
                   </td>
                 </tr>
-                <tr>
+                <tr data-distribution-record data-date="2026-11-20">
                   <td>DIST-002</td>
                   <td>Siti Nurhaliza</td>
                   <td>Medical Kit</td>
@@ -123,7 +147,7 @@
                     <button type="button" class="btn btn-sm btn-delete">Delete</button>
                   </td>
                 </tr>
-                <tr>
+                <tr data-distribution-record data-date="2026-11-22">
                   <td>DIST-003</td>
                   <td>Tan Wei Ming</td>
                   <td>Cash Voucher</td>
@@ -135,8 +159,15 @@
                     <button type="button" class="btn btn-sm btn-delete">Delete</button>
                   </td>
                 </tr>
+                <tr id="distribution-empty-state" hidden>
+                  <td colspan="6">No distribution records match these filters.</td>
+                </tr>
               </tbody>
             </table>
+          </div>
+          <div class="table-pagination">
+            <p id="distribution-summary" class="pagination-summary" aria-live="polite"></p>
+            <nav id="distribution-pagination" class="pagination" aria-label="Distribution record pages"></nav>
           </div>
         </div>
 
@@ -146,6 +177,36 @@
             <p>View all charity assistance distributions you have received.</p>
           </div>
           <div class="card">
+            <div class="table-toolbar">
+              <div class="card-title" style="margin-bottom: 0;">Assistance History</div>
+              <div class="table-filters" aria-label="Assistance history filters">
+                <label class="sr-only" for="assistance-search">Search assistance records</label>
+                <input type="search" id="assistance-search" class="search-input" placeholder="Search record ID or assistance...">
+                <label class="sr-only" for="assistance-type-filter">Assistance type</label>
+                <select id="assistance-type-filter" class="filter-select">
+                  <option value="">All assistance types</option>
+                  <option>Food Pack</option>
+                  <option>Medical Kit</option>
+                  <option>Hygiene Kit</option>
+                  <option>Cash Voucher</option>
+                </select>
+                <label class="sr-only" for="assistance-status-filter">Status</label>
+                <select id="assistance-status-filter" class="filter-select">
+                  <option value="">All statuses</option>
+                  <option>Received</option>
+                </select>
+                <label class="sr-only" for="assistance-date-from">From date</label>
+                <input type="date" id="assistance-date-from" class="filter-date" aria-label="From date">
+                <label class="sr-only" for="assistance-date-to">To date</label>
+                <input type="date" id="assistance-date-to" class="filter-date" aria-label="To date">
+                <label class="sr-only" for="assistance-sort">Sort assistance records</label>
+                <select id="assistance-sort" class="filter-select">
+                  <option value="latest">Latest</option>
+                  <option value="oldest">Oldest</option>
+                </select>
+                <button type="button" id="assistance-reset" class="btn btn-secondary btn-sm">Reset</button>
+              </div>
+            </div>
             <div class="table-wrap">
               <table>
                 <thead>
@@ -157,28 +218,169 @@
                     <th>Status</th>
                   </tr>
                 </thead>
-                <tbody>
-                  <tr>
+                <tbody id="assistance-record-rows">
+                  <tr data-assistance-record data-date="2026-11-18">
                     <td>DIST-001</td>
                     <td>Food Pack</td>
                     <td>3</td>
                     <td>2026-11-18</td>
                     <td><span class="badge badge-green">Received</span></td>
                   </tr>
-                  <tr>
+                  <tr data-assistance-record data-date="2026-10-29">
                     <td>DIST-014</td>
                     <td>Hygiene Kit</td>
                     <td>1</td>
                     <td>2026-10-29</td>
                     <td><span class="badge badge-green">Received</span></td>
                   </tr>
+                  <tr id="assistance-empty-state" hidden>
+                    <td colspan="5">No assistance records match these filters.</td>
+                  </tr>
                 </tbody>
               </table>
+            </div>
+            <div class="table-pagination">
+              <p id="assistance-summary" class="pagination-summary" aria-live="polite"></p>
+              <nav id="assistance-pagination" class="pagination" aria-label="Assistance history pages"></nav>
             </div>
           </div>
         </section>
       </div>
     </main>
   </div>
+  <script>
+    const setupRecordTable = options => {
+      const rows = Array.from(document.querySelectorAll(options.rowSelector));
+      const pageSize = 10;
+      let currentPage = 1;
+
+      const render = () => {
+        const search = document.getElementById(options.searchId).value.trim().toLowerCase();
+        const type = document.getElementById(options.typeId).value.toLowerCase();
+        const status = options.statusId
+          ? document.getElementById(options.statusId).value.toLowerCase()
+          : "";
+        const dateFrom = document.getElementById(options.dateFromId).value;
+        const dateTo = document.getElementById(options.dateToId).value;
+        const sort = document.getElementById(options.sortId).value;
+
+        const matchingRows = rows.filter(row => {
+          const matchesSearch = options.searchColumns.some(index =>
+            row.cells[index].textContent.trim().toLowerCase().includes(search)
+          );
+          const matchesType = !type
+            || row.cells[options.typeColumn].textContent.trim().toLowerCase() === type;
+          const matchesStatus = !status
+            || row.cells[options.statusColumn].textContent.trim().toLowerCase() === status;
+          const date = row.dataset.date;
+          return (!search || matchesSearch)
+            && matchesType
+            && matchesStatus
+            && (!dateFrom || date >= dateFrom)
+            && (!dateTo || date <= dateTo);
+        });
+
+        matchingRows.sort((first, second) => {
+          const comparison = first.dataset.date.localeCompare(second.dataset.date);
+          return sort === "latest" ? -comparison : comparison;
+        });
+
+        const pageCount = Math.max(1, Math.ceil(matchingRows.length / pageSize));
+        currentPage = Math.min(currentPage, pageCount);
+        const firstIndex = (currentPage - 1) * pageSize;
+        const pageRows = matchingRows.slice(firstIndex, firstIndex + pageSize);
+        const tableBody = document.getElementById(options.rowsId);
+        const emptyState = document.getElementById(options.emptyId);
+
+        rows.forEach(row => {
+          row.hidden = !pageRows.includes(row);
+        });
+        pageRows.forEach(row => tableBody.insertBefore(row, emptyState));
+        emptyState.hidden = matchingRows.length > 0;
+
+        const firstShown = matchingRows.length ? firstIndex + 1 : 0;
+        const lastShown = Math.min(firstIndex + pageSize, matchingRows.length);
+        document.getElementById(options.summaryId).textContent =
+          `Showing ${firstShown}–${lastShown} of ${matchingRows.length} entries`;
+
+        const pagination = document.getElementById(options.paginationId);
+        pagination.replaceChildren();
+        const addPageButton = (label, page, disabled, active) => {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = `page-btn${active ? " active" : ""}`;
+          button.textContent = label;
+          button.disabled = disabled;
+          if (active) button.setAttribute("aria-current", "page");
+          button.addEventListener("click", () => {
+            currentPage = page;
+            render();
+          });
+          pagination.appendChild(button);
+        };
+
+        addPageButton("Previous", Math.max(1, currentPage - 1), currentPage === 1, false);
+        for (let page = 1; page <= pageCount; page += 1) {
+          addPageButton(String(page), page, false, page === currentPage);
+        }
+        addPageButton("Next", Math.min(pageCount, currentPage + 1), currentPage === pageCount, false);
+      };
+
+      [options.searchId, options.typeId, options.statusId, options.dateFromId,
+        options.dateToId, options.sortId].filter(Boolean).forEach(id => {
+        const control = document.getElementById(id);
+        control.addEventListener(id === options.searchId ? "input" : "change", () => {
+          currentPage = 1;
+          render();
+        });
+      });
+
+      document.getElementById(options.resetId).addEventListener("click", () => {
+        [options.searchId, options.typeId, options.statusId, options.dateFromId,
+          options.dateToId].filter(Boolean).forEach(id => {
+          document.getElementById(id).value = "";
+        });
+        document.getElementById(options.sortId).value = "latest";
+        currentPage = 1;
+        render();
+      });
+
+      render();
+    };
+
+    setupRecordTable({
+      rowSelector: "[data-distribution-record]",
+      searchId: "distribution-search",
+      searchColumns: [0, 1],
+      typeId: "distribution-type-filter",
+      typeColumn: 2,
+      dateFromId: "distribution-date-from",
+      dateToId: "distribution-date-to",
+      sortId: "distribution-sort",
+      resetId: "distribution-reset",
+      rowsId: "distribution-record-rows",
+      emptyId: "distribution-empty-state",
+      summaryId: "distribution-summary",
+      paginationId: "distribution-pagination",
+    });
+
+    setupRecordTable({
+      rowSelector: "[data-assistance-record]",
+      searchId: "assistance-search",
+      searchColumns: [0, 1],
+      typeId: "assistance-type-filter",
+      typeColumn: 1,
+      statusId: "assistance-status-filter",
+      statusColumn: 4,
+      dateFromId: "assistance-date-from",
+      dateToId: "assistance-date-to",
+      sortId: "assistance-sort",
+      resetId: "assistance-reset",
+      rowsId: "assistance-record-rows",
+      emptyId: "assistance-empty-state",
+      summaryId: "assistance-summary",
+      paginationId: "assistance-pagination",
+    });
+  </script>
 </body>
 </html>
