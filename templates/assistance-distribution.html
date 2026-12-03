@@ -26,6 +26,16 @@
           <h2>Charity Assistance Distribution Management</h2>
           <p>Create, update, view, and delete distribution records while tracking remaining item stock.</p>
         </div>
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            {% for category, message in messages %}
+              <div class="login-messages{% if category == 'success' %} login-messages-success{% endif %}"
+                   role="{{ 'status' if category == 'success' else 'alert' }}">
+                <p>{{ message }}</p>
+              </div>
+            {% endfor %}
+          {% endif %}
+        {% endwith %}
 
         <div class="stats-grid">
           <div class="stat-card">
@@ -47,38 +57,51 @@
         </div>
 
         <div class="card">
-          <div class="card-title">Create / Update Distribution Record</div>
-          <form>
+          <div class="card-title">Create Distribution Record</div>
+          <form method="post" action="{{ url_for('create_distribution_record') }}">
             <div class="form-grid">
               <div class="form-group">
                 <label for="distribution-beneficiary">Beneficiary Name / ID</label>
-                <input type="text" id="distribution-beneficiary" placeholder="e.g., Ahmad bin Ali (BEN-102)" required>
+                <input type="text" id="distribution-beneficiary" name="beneficiary" maxlength="120"
+                       value="{{ form_values.get('beneficiary', '') }}"
+                       placeholder="e.g., Ahmad bin Ali (BEN-102)" required
+                       {% if records_load_error %}disabled{% endif %}>
               </div>
               <div class="form-group">
                 <label for="distribution-type">Assistance Type</label>
-                <select id="distribution-type" required>
+                <select id="distribution-type" name="assistance_type" required
+                        {% if records_load_error %}disabled{% endif %}>
                   <option value="">-- Select Assistance Type --</option>
-                  <option value="food">Food Pack</option>
-                  <option value="medical">Medical Kit</option>
-                  <option value="hygiene">Hygiene Kit</option>
-                  <option value="voucher">Cash Voucher</option>
+                  {% for value, label in assistance_types.items() %}
+                    <option value="{{ value }}"
+                            {% if form_values.get('assistance_type') == value %}selected{% endif %}>
+                      {{ label }}
+                    </option>
+                  {% endfor %}
                 </select>
               </div>
               <div class="form-group">
                 <label for="distribution-quantity">Quantity</label>
-                <input type="number" id="distribution-quantity" min="1" placeholder="e.g., 2" required>
+                <input type="number" id="distribution-quantity" name="quantity" min="1"
+                       max="2147483647" value="{{ form_values.get('quantity', '') }}"
+                       placeholder="e.g., 2" required {% if records_load_error %}disabled{% endif %}>
               </div>
               <div class="form-group">
                 <label for="distribution-date">Distribution Date</label>
-                <input type="date" id="distribution-date" required>
+                <input type="date" id="distribution-date" name="distribution_date"
+                       value="{{ form_values.get('distribution_date', '') }}"
+                       required {% if records_load_error %}disabled{% endif %}>
               </div>
               <div class="form-group full-width">
                 <label for="distribution-notes">Distribution Details / Notes</label>
-                <textarea id="distribution-notes" rows="2" placeholder="Optional remarks or delivery location..."></textarea>
+                <textarea id="distribution-notes" name="notes" rows="2" maxlength="2000"
+                          placeholder="Optional remarks or delivery location..."
+                          {% if records_load_error %}disabled{% endif %}>{{ form_values.get('notes', '') }}</textarea>
               </div>
             </div>
             <div class="form-actions">
-              <button type="submit" class="btn btn-primary">Save Record</button>
+              <button type="submit" class="btn btn-primary"
+                      {% if records_load_error %}disabled{% endif %}>Create Record</button>
               <button type="reset" class="btn btn-secondary">Clear Form</button>
             </div>
           </form>
@@ -89,7 +112,7 @@
             <div class="card-title" style="margin-bottom: 0;">Distribution Records</div>
             <div class="table-filters" aria-label="Distribution record filters">
               <label class="sr-only" for="distribution-search">Search distribution records</label>
-              <input type="search" id="distribution-search" class="search-input" placeholder="Search record ID or beneficiary...">
+              <input type="search" id="distribution-search" class="search-input" placeholder="Search distribution records...">
               <label class="sr-only" for="distribution-type-filter">Assistance type</label>
               <select id="distribution-type-filter" class="filter-select">
                 <option value="">All assistance types</option>
@@ -119,49 +142,44 @@
                   <th>Assistance Type</th>
                   <th>Quantity</th>
                   <th>Distribution Date</th>
+                  <th>Distribution Details / Notes</th>
                   <th>Actions</th>
                 </tr>
               </thead>
               <tbody id="distribution-record-rows">
-                <tr data-distribution-record data-date="2026-11-18">
-                  <td>DIST-001</td>
-                  <td>Ahmad bin Ali</td>
-                  <td>Food Pack</td>
-                  <td>3</td>
-                  <td>2026-11-18</td>
-                  <td class="actions-cell">
-                    <button type="button" class="btn btn-sm btn-edit">View</button>
-                    <button type="button" class="btn btn-sm btn-edit">Update</button>
-                    <button type="button" class="btn btn-sm btn-delete">Delete</button>
-                  </td>
-                </tr>
-                <tr data-distribution-record data-date="2026-11-20">
-                  <td>DIST-002</td>
-                  <td>Siti Nurhaliza</td>
-                  <td>Medical Kit</td>
-                  <td>1</td>
-                  <td>2026-11-20</td>
-                  <td class="actions-cell">
-                    <button type="button" class="btn btn-sm btn-edit">View</button>
-                    <button type="button" class="btn btn-sm btn-edit">Update</button>
-                    <button type="button" class="btn btn-sm btn-delete">Delete</button>
-                  </td>
-                </tr>
-                <tr data-distribution-record data-date="2026-11-22">
-                  <td>DIST-003</td>
-                  <td>Tan Wei Ming</td>
-                  <td>Cash Voucher</td>
-                  <td>2</td>
-                  <td>2026-11-22</td>
-                  <td class="actions-cell">
-                    <button type="button" class="btn btn-sm btn-edit">View</button>
-                    <button type="button" class="btn btn-sm btn-edit">Update</button>
-                    <button type="button" class="btn btn-sm btn-delete">Delete</button>
-                  </td>
-                </tr>
-                <tr id="distribution-empty-state" hidden>
-                  <td colspan="6">No distribution records match these filters.</td>
-                </tr>
+                {% if records_load_error %}
+                  <tr id="distribution-empty-state">
+                    <td colspan="7">Records are unavailable right now. Please try again later.</td>
+                  </tr>
+                {% elif distribution_records %}
+                  {% for record in distribution_records %}
+                    <tr data-distribution-record data-date="{{ record.distribution_date.isoformat() }}">
+                      <td>{{ record.record_id }}</td>
+                      <td>{{ record.beneficiary or 'Not specified' }}</td>
+                      <td>{{ record.assistance_type }}</td>
+                      <td>{{ record.quantity }}</td>
+                      <td>{{ record.distribution_date.isoformat() }}</td>
+                      <td>{{ record.notes or 'No notes' }}</td>
+                      <td class="actions-cell">
+                        <button type="button" class="btn btn-sm btn-edit">View</button>
+                        <button type="button" class="btn btn-sm btn-edit"
+                                data-update-record="{{ record.record_id }}"
+                                data-assistance-type="{{ record.assistance_type }}"
+                                data-quantity="{{ record.quantity }}"
+                                data-date="{{ record.distribution_date.isoformat() }}"
+                                data-notes="{{ record.notes }}">Update</button>
+                        <button type="button" class="btn btn-sm btn-delete">Delete</button>
+                      </td>
+                    </tr>
+                  {% endfor %}
+                  <tr id="distribution-empty-state" hidden>
+                    <td colspan="7">No distribution records match these filters.</td>
+                  </tr>
+                {% else %}
+                  <tr id="distribution-empty-state">
+                    <td colspan="7">No distribution records yet.</td>
+                  </tr>
+                {% endif %}
               </tbody>
             </table>
           </div>
@@ -176,12 +194,53 @@
             <h2 id="my-distributions-heading">My Charity Assistance Records</h2>
             <p>View all charity assistance distributions you have received.</p>
           </div>
+          <div class="card" id="update-assistance-card">
+          <div class="card-title">Update Assistance Record</div>
+          <form id="update-assistance-form" method="post" action="{{ url_for('update_distribution_record') }}">
+            <input type="hidden" id="update-record-id" name="record_id">
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="update-type">Assistance Type</label>
+                <select id="update-type" name="assistance_type" required
+                        {% if records_load_error %}disabled{% endif %}>
+                  <option value="">-- Select Assistance Type --</option>
+                  {% for value, label in assistance_types.items() %}
+                    <option value="{{ label }}">{{ label }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="update-quantity">Quantity</label>
+                <input type="number" id="update-quantity" name="quantity" min="1"
+                       max="2147483647" required
+                       {% if records_load_error %}disabled{% endif %}>
+              </div>
+              <div class="form-group">
+                <label for="update-date">Distribution Date</label>
+                <input type="date" id="update-date" name="distribution_date" required
+                       {% if records_load_error %}disabled{% endif %}>
+              </div>
+              <div class="form-group full-width">
+                <label for="update-notes">Distribution Details / Notes</label>
+                <textarea id="update-notes" name="notes" rows="2" maxlength="2000"
+                          placeholder="Optional remarks or delivery location..."
+                          {% if records_load_error %}disabled{% endif %}></textarea>
+              </div>
+            </div>
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary"
+                      disabled>Update Record</button>
+              <button type="reset" class="btn btn-secondary">Clear Form</button>
+            </div>
+          </form>
+        </div>
+
           <div class="card">
             <div class="table-toolbar">
               <div class="card-title" style="margin-bottom: 0;">Assistance History</div>
               <div class="table-filters" aria-label="Assistance history filters">
                 <label class="sr-only" for="assistance-search">Search assistance records</label>
-                <input type="search" id="assistance-search" class="search-input" placeholder="Search record ID or assistance...">
+                <input type="search" id="assistance-search" class="search-input" placeholder="Search assistance records...">
                 <label class="sr-only" for="assistance-type-filter">Assistance type</label>
                 <select id="assistance-type-filter" class="filter-select">
                   <option value="">All assistance types</option>
@@ -219,20 +278,15 @@
                   </tr>
                 </thead>
                 <tbody id="assistance-record-rows">
-                  <tr data-assistance-record data-date="2026-11-18">
-                    <td>DIST-001</td>
-                    <td>Food Pack</td>
-                    <td>3</td>
-                    <td>2026-11-18</td>
-                    <td><span class="badge badge-green">Received</span></td>
-                  </tr>
-                  <tr data-assistance-record data-date="2026-10-29">
-                    <td>DIST-014</td>
-                    <td>Hygiene Kit</td>
-                    <td>1</td>
-                    <td>2026-10-29</td>
-                    <td><span class="badge badge-green">Received</span></td>
-                  </tr>
+                  {% for record in distribution_records %}
+                    <tr data-assistance-record data-date="{{ record.distribution_date.isoformat() }}">
+                      <td>{{ record.record_id }}</td>
+                      <td>{{ record.assistance_type }}</td>
+                      <td>{{ record.quantity }}</td>
+                      <td>{{ record.distribution_date.isoformat() }}</td>
+                      <td><span class="badge badge-green">Received</span></td>
+                    </tr>
+                  {% endfor %}
                   <tr id="assistance-empty-state" hidden>
                     <td colspan="5">No assistance records match these filters.</td>
                   </tr>
@@ -351,7 +405,7 @@
     setupRecordTable({
       rowSelector: "[data-distribution-record]",
       searchId: "distribution-search",
-      searchColumns: [0, 1],
+      searchColumns: [0, 1, 2, 3, 4],
       typeId: "distribution-type-filter",
       typeColumn: 2,
       dateFromId: "distribution-date-from",
@@ -367,7 +421,7 @@
     setupRecordTable({
       rowSelector: "[data-assistance-record]",
       searchId: "assistance-search",
-      searchColumns: [0, 1],
+      searchColumns: [0, 1, 2, 3, 4],
       typeId: "assistance-type-filter",
       typeColumn: 1,
       statusId: "assistance-status-filter",
@@ -380,6 +434,29 @@
       emptyId: "assistance-empty-state",
       summaryId: "assistance-summary",
       paginationId: "assistance-pagination",
+    });
+
+    const updateForm = document.getElementById("update-assistance-form");
+    const updateRecordId = document.getElementById("update-record-id");
+    const updateButton = updateForm.querySelector('button[type="submit"]');
+
+    updateForm.addEventListener("reset", () => {
+      updateButton.disabled = true;
+    });
+    document.querySelectorAll("[data-update-record]").forEach(button => {
+      button.addEventListener("click", () => {
+        updateRecordId.value = button.dataset.updateRecord;
+        document.getElementById("update-type").value = button.dataset.assistanceType;
+        document.getElementById("update-quantity").value = button.dataset.quantity;
+        document.getElementById("update-date").value = button.dataset.date;
+        document.getElementById("update-notes").value = button.dataset.notes;
+        updateButton.disabled = false;
+        updateForm.scrollIntoView({
+          behavior: "smooth",
+          block: "start",
+        });
+        document.getElementById("update-type").focus();
+      });
     });
   </script>
 </body>

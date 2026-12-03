@@ -51,10 +51,13 @@ SECRET_KEY=your-flask-secret-key
 
 Use the Supabase project's publishable (or legacy anon) key, never its
 `service_role` key. Install dependencies with `pip install -r requirements.txt`.
-Running `python app.py` initializes the profile table and removes the legacy
-local password-hash column. Existing profile data is retained. Existing users
-must create a Supabase Auth account with the same email; when email confirmation
-is enabled, their profile is linked after they confirm and sign in.
+Running `python app.py` initializes the profile and distribution-record tables,
+seeds the sample distribution rows, and removes the legacy local password-hash
+column. New distribution records are saved through `DATABASE_URL` and loaded
+from PostgreSQL when the management page opens. Existing profile data is
+retained. Existing users must create a Supabase Auth account with the same
+email; when email confirmation is enabled, their profile is linked after they
+confirm and sign in.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 

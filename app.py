@@ -1,5 +1,5 @@
 import os
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from functools import wraps
 from uuid import UUID
 
@@ -7,11 +7,17 @@ from dotenv import load_dotenv
 from flask import Flask, render_template, request, redirect, url_for, flash, session
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from supabase import create_client
 from supabase_auth.errors import AuthApiError
 
 APP_NAME = "Charity Management"
+ASSISTANCE_TYPES = {
+    "food": "Food Pack",
+    "medical": "Medical Kit",
+    "hygiene": "Hygiene Kit",
+    "voucher": "Cash Voucher",
+}
 ROLE_HOME_ENDPOINTS = {
     "User": "donate_page",
     "Admin": "donor_beneficiary_management_page",
@@ -108,6 +114,56 @@ def init_db():
             CREATE UNIQUE INDEX IF NOT EXISTS users_auth_user_id_key
             ON users (auth_user_id)
         """))
+        conn.execute(text("""
+            CREATE TABLE IF NOT EXISTS distribution_records (
+                record_id VARCHAR(20) PRIMARY KEY,
+                beneficiary VARCHAR(120),
+                assistance_type VARCHAR(50) NOT NULL
+                    CHECK (assistance_type IN ('Food Pack', 'Medical Kit', 'Hygiene Kit', 'Cash Voucher')),
+                quantity INTEGER NOT NULL CHECK (quantity > 0),
+                distribution_date DATE NOT NULL,
+                notes TEXT NOT NULL DEFAULT ''
+            )
+        """))
+        conn.execute(text("""
+            ALTER TABLE distribution_records
+            ALTER COLUMN beneficiary DROP NOT NULL
+        """))
+        conn.execute(
+            text("""
+                INSERT INTO distribution_records
+                    (record_id, beneficiary, assistance_type, quantity, distribution_date, notes)
+                VALUES
+                    (:record_id, :beneficiary, :assistance_type, :quantity, :distribution_date, :notes)
+                ON CONFLICT (record_id) DO NOTHING
+            """),
+            [
+                {
+                    "record_id": "DIST-001",
+                    "beneficiary": "Ahmad bin Ali",
+                    "assistance_type": "Food Pack",
+                    "quantity": 3,
+                    "distribution_date": date(2026, 11, 18),
+                    "notes": "",
+                },
+                {
+                    "record_id": "DIST-002",
+                    "beneficiary": "Siti Nurhaliza",
+                    "assistance_type": "Medical Kit",
+                    "quantity": 1,
+                    "distribution_date": date(2026, 11, 20),
+                    "notes": "",
+                },
+                {
+                    "record_id": "DIST-003",
+                    "beneficiary": "Tan Wei Ming",
+                    "assistance_type": "Cash Voucher",
+                    "quantity": 2,
+                    "distribution_date": date(2026, 11, 22),
+                    "notes": "",
+                },
+            ],
+        )
 
 
 @app.route("/")
@@ -210,7 +266,191 @@ def donate_page():
 @app.route("/assistance-distribution")
 @role_required("Admin")
 def assistance_distribution_page():
-    return render_template("assistance-distribution.html")
+    return render_distribution_records_page()
+
+
+def render_distribution_records_page(form_values=None):
+    records_load_error = False
+    try:
+        with engine.connect() as conn:
+            distribution_records = [
+                dict(record)
+                for record in conn.execute(
+                    text("""
+                        SELECT record_id, beneficiary, assistance_type, quantity,
+                               distribution_date, notes
+                        FROM distribution_records
+                        ORDER BY distribution_date DESC, record_id
+                    """)
+                ).mappings().all()
+            ]
+    except SQLAlchemyError:
+        app.logger.exception("Could not load distribution records.")
+        flash("Distribution records could not be loaded. Please try again.", "error")
+        distribution_records = []
+        records_load_error = True
+
+    return render_template(
+        "assistance-distribution.html",
+        distribution_records=distribution_records,
+        records_load_error=records_load_error,
+        assistance_types=ASSISTANCE_TYPES,
+        form_values=form_values or {},
+    )
+
+
+@app.route("/assistance-distribution/create-record", methods=["POST"])
+@role_required("Admin")
+def create_distribution_record():
+    beneficiary = request.form.get("beneficiary", "").strip()
+    assistance_type = request.form.get("assistance_type", "").strip()
+    quantity_value = request.form.get("quantity", "").strip()
+    distribution_date_value = request.form.get("distribution_date", "").strip()
+    notes = request.form.get("notes", "").strip()
+    form_values = {
+        "beneficiary": beneficiary,
+        "assistance_type": assistance_type,
+        "quantity": quantity_value,
+        "distribution_date": distribution_date_value,
+        "notes": notes,
+    }
+
+    try:
+        quantity = int(quantity_value)
+    except ValueError:
+        quantity = None
+
+    try:
+        distribution_date = date.fromisoformat(distribution_date_value)
+    except ValueError:
+        distribution_date = None
+
+    if not beneficiary:
+        error = "Enter a beneficiary name or ID."
+    elif len(beneficiary) > 120:
+        error = "Beneficiary name or ID must be 120 characters or fewer."
+    elif assistance_type not in ASSISTANCE_TYPES:
+        error = "Select a valid assistance type."
+    elif quantity is None or quantity < 1 or quantity > 2147483647:
+        error = "Quantity must be a whole number greater than zero."
+    elif distribution_date is None:
+        error = "Enter a valid distribution date."
+    elif len(notes) > 2000:
+        error = "Distribution notes must be 2,000 characters or fewer."
+    else:
+        error = None
+
+    if error:
+        flash(error, "error")
+        return render_distribution_records_page(form_values)
+
+    try:
+        with engine.begin() as conn:
+            conn.execute(text("LOCK TABLE distribution_records IN EXCLUSIVE MODE"))
+            next_id = conn.execute(
+                text("""
+                    SELECT COALESCE(
+                        MAX(CAST(SUBSTRING(record_id FROM 6) AS BIGINT)),
+                        0
+                    ) + 1
+                    FROM distribution_records
+                    WHERE record_id ~ '^DIST-[0-9]+$'
+                """),
+            ).scalar_one()
+            record_id = f"DIST-{next_id:03d}"
+            saved_record_id = conn.execute(
+                text("""
+                    INSERT INTO distribution_records
+                        (record_id, beneficiary, assistance_type, quantity, distribution_date, notes)
+                    VALUES
+                        (:record_id, :beneficiary, :assistance_type, :quantity, :distribution_date, :notes)
+                    RETURNING record_id
+                """),
+                {
+                    "record_id": record_id,
+                    "beneficiary": beneficiary,
+                    "assistance_type": ASSISTANCE_TYPES[assistance_type],
+                    "quantity": quantity,
+                    "distribution_date": distribution_date,
+                    "notes": notes,
+                },
+            ).scalar_one()
+    except SQLAlchemyError:
+        app.logger.exception("Could not create distribution record.")
+        flash("The distribution record could not be saved. Please try again.", "error")
+        return render_distribution_records_page(form_values)
+
+    flash(f"Distribution record {saved_record_id} created.", "success")
+    return redirect(url_for("assistance_distribution_page"))
+
+
+@app.route("/assistance-distribution/update-record", methods=["POST"])
+@role_required("Admin")
+def update_distribution_record():
+    record_id = request.form.get("record_id", "").strip()
+    assistance_type = request.form.get("assistance_type", "").strip()
+    quantity_value = request.form.get("quantity", "").strip()
+    distribution_date_value = request.form.get("distribution_date", "").strip()
+    notes = request.form.get("notes", "").strip()
+
+    try:
+        quantity = int(quantity_value)
+    except ValueError:
+        quantity = None
+
+    try:
+        distribution_date = date.fromisoformat(distribution_date_value)
+    except ValueError:
+        distribution_date = None
+
+    if not record_id:
+        error = "Select a distribution record to update."
+    elif assistance_type not in ASSISTANCE_TYPES.values():
+        error = "Select a valid assistance type."
+    elif quantity is None or quantity < 1 or quantity > 2147483647:
+        error = "Quantity must be a whole number greater than zero."
+    elif distribution_date is None:
+        error = "Enter a valid distribution date."
+    elif len(notes) > 2000:
+        error = "Distribution notes must be 2,000 characters or fewer."
+    else:
+        error = None
+
+    if error:
+        flash(error, "error")
+        return redirect(url_for("assistance_distribution_page"))
+
+    try:
+        with engine.begin() as conn:
+            updated_record_id = conn.execute(
+                text("""
+                    UPDATE distribution_records
+                    SET assistance_type = :assistance_type,
+                        quantity = :quantity,
+                        distribution_date = :distribution_date,
+                        notes = :notes
+                    WHERE record_id = :record_id
+                    RETURNING record_id
+                """),
+                {
+                    "record_id": record_id,
+                    "assistance_type": assistance_type,
+                    "quantity": quantity,
+                    "distribution_date": distribution_date,
+                    "notes": notes,
+                },
+            ).scalar_one_or_none()
+    except SQLAlchemyError:
+        app.logger.exception("Could not update distribution record.")
+        flash("The distribution record could not be updated. Please try again.", "error")
+        return redirect(url_for("assistance_distribution_page"))
+
+    if updated_record_id is None:
+        flash("The distribution record could not be found.", "error")
+    else:
+        flash(f"Distribution record {updated_record_id} updated.", "success")
+    return redirect(url_for("assistance_distribution_page"))
+
 
 @app.route("/donor-beneficiary-management")
 @role_required("Admin")
