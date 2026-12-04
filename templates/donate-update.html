@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Update Pending Donation | Charity Management</title>
+  <script>document.documentElement.classList.add("has-sidebar-menu");</script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+  <script src="{{ url_for('static', filename='sidebar.js') }}" defer></script>
+</head>
+<body>
+  <div class="app-layout">
+    <aside class="sidebar">
+      <div class="brand">
+        <h1>Charity Management</h1>
+        <p>Centralised Non-Profit Portal</p>
+      </div>
+      <div class="nav-group-label">User Modules</div>
+      <a href="{{ url_for('request_aid_page') }}" class="nav-item">Request Aid</a>
+      <a href="{{ url_for('volunteer_registration_page') }}" class="nav-item">Volunteer Registration</a>
+      <a href="{{ url_for('donate_page') }}" class="nav-item active" aria-current="page">Donate</a>
+    </aside>
+
+    <main class="main-content">
+      <div class="module-wrapper donate-module-wrapper">
+        {% include "_account_toolbar.html" %}
+        <a href="{{ url_for('donate_page') }}" class="btn btn-secondary btn-sm donation-page-back">&larr; Back to donations</a>
+        <div class="page-header">
+          <h2>Update a pending donation</h2>
+          <p>Change the campaign or details for a donation that is still awaiting verification.</p>
+        </div>
+
+        <section class="card">
+          <form>
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="edit-don-id">Pending donation</label>
+                <select id="edit-don-id">
+                  <option>DON-19830</option>
+                  <option>DON-9999</option>
+                  <option>DON-1111</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="edit-don-campaign">Campaign</label>
+                <select id="edit-don-campaign">
+                  <option selected>Community Food Bank Drive</option>
+                  <option>Penang Flood Relief Fund</option>
+                  <option>Back-to-School Youth Support</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="edit-don-details">Updated amount or item details</label>
+                <input type="text" id="edit-don-details" value="10 Boxes Canned Food &amp; Rice">
+              </div>
+            </div>
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary">Save Changes</button>
+              <button type="button" class="btn btn-delete">Cancel Donation</button>
+            </div>
+          </form>
+        </section>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

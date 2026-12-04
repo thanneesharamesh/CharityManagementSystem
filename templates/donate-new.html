@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>New Donation | Charity Management</title>
+  <script>document.documentElement.classList.add("has-sidebar-menu");</script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+  <script src="{{ url_for('static', filename='sidebar.js') }}" defer></script>
+</head>
+<body>
+  <div class="app-layout">
+    <aside class="sidebar">
+      <div class="brand">
+        <h1>Charity Management</h1>
+        <p>Centralised Non-Profit Portal</p>
+      </div>
+      <div class="nav-group-label">User Modules</div>
+      <a href="{{ url_for('request_aid_page') }}" class="nav-item">Request Aid</a>
+      <a href="{{ url_for('volunteer_registration_page') }}" class="nav-item">Volunteer Registration</a>
+      <a href="{{ url_for('donate_page') }}" class="nav-item active" aria-current="page">Donate</a>
+    </aside>
+
+    <main class="main-content">
+      <div class="module-wrapper donate-module-wrapper">
+        {% include "_account_toolbar.html" %}
+        <a href="{{ url_for('donate_page') }}" class="btn btn-secondary btn-sm donation-page-back">&larr; Back to donations</a>
+        <div class="page-header">
+          <h2>New donation</h2>
+          <p>Choose a campaign and donation type, add your details, and review before finishing.</p>
+        </div>
+
+        <section class="card donation-wizard" aria-labelledby="donation-form-title">
+          <h3 class="sr-only" id="donation-form-title">New donation form</h3>
+          <div class="donation-wizard-heading">
+            <p class="donation-step-caption" id="donation-step-caption">Step 1 of 3</p>
+          </div>
+
+          <ol class="donation-progress" aria-label="Donation progress">
+            <li class="is-current" data-step-indicator="0" aria-current="step">
+              <span class="donation-step-number">1</span>
+              <span>Campaign &amp; type</span>
+            </li>
+            <li data-step-indicator="1">
+              <span class="donation-step-number">2</span>
+              <span>Donation details</span>
+            </li>
+            <li data-step-indicator="2">
+              <span class="donation-step-number">3</span>
+              <span>Review</span>
+            </li>
+          </ol>
+
+          <form id="donation-wizard-form" novalidate>
+            <section class="donation-step-panel" data-step="0" aria-labelledby="donation-step-one">
+              <h4 class="donation-step-title" id="donation-step-one" tabindex="-1">What would you like to support?</h4>
+              <div class="form-grid">
+                <div class="form-group full-width">
+                  <label for="user-campaign">Charitable campaign</label>
+                  <select id="user-campaign" name="campaign" required>
+                    <option value="">Choose a campaign</option>
+                    <option>General</option>
+                    <option>Penang Flood Relief Fund</option>
+                    <option>Community Food Bank Drive</option>
+                    <option>Back-to-School Youth Support</option>
+                    <option>Medical Aid for Seniors</option>
+                  </select>
+                </div>
+
+                <fieldset class="donation-type-fieldset form-group full-width">
+                  <legend>Donation type</legend>
+                  <div class="donation-type-options">
+                    <label class="donation-type-option">
+                      <input type="radio" name="donation_type" value="Financial" required>
+                      <span class="donation-type-copy">
+                        <strong>Financial</strong>
+                        <span>Contribute money to the campaign.</span>
+                      </span>
+                    </label>
+                    <label class="donation-type-option">
+                      <input type="radio" name="donation_type" value="Non-Financial" required>
+                      <span class="donation-type-copy">
+                        <strong>Non-financial</strong>
+                        <span>Donate food, clothing, or other supplies.</span>
+                      </span>
+                    </label>
+                  </div>
+                </fieldset>
+              </div>
+            </section>
+
+            <section class="donation-step-panel" data-step="1" aria-labelledby="donation-step-two" hidden>
+              <h4 class="donation-step-title" id="donation-step-two" tabindex="-1">Add your donation details</h4>
+              <div class="form-grid">
+                <div class="form-group full-width" id="financial-fields" hidden>
+                  <label for="user-don-amount">Donation amount (RM)</label>
+                  <input type="number" id="user-don-amount" name="amount" min="1" step="0.01" placeholder="e.g. 100.00">
+                </div>
+
+                <div class="form-group full-width" id="non-financial-fields" hidden>
+                  <label for="user-don-items">What items would you like to donate?</label>
+                  <textarea id="user-don-items" name="items" placeholder="Describe the items and quantities, e.g. 10 kg rice and 2 boxes of canned food"></textarea>
+                </div>
+
+                <div class="form-group full-width" id="financial-date-fields" hidden>
+                  <label for="financial-donation-date">Donation date</label>
+                  <input type="date" id="financial-donation-date" name="financial_date">
+                </div>
+
+                <div class="form-group full-width" id="financial-receipt-fields" hidden>
+                  <label for="user-don-receipt">Receipt (PDF, optional)</label>
+                  <input type="file" id="user-don-receipt" name="receipt" accept=".pdf,application/pdf">
+                  <span class="field-optional">Attach a PDF receipt for your financial donation.</span>
+                </div>
+
+                <div class="form-group full-width" id="non-financial-date-fields" hidden>
+                  <label for="user-don-date">Preferred donation date</label>
+                  <input type="date" id="user-don-date" name="preferred_date">
+                </div>
+
+                <div class="form-group full-width">
+                  <label for="user-don-notes">Additional notes <span class="field-optional">(optional)</span></label>
+                  <textarea id="user-don-notes" name="notes" placeholder="Add any useful notes for the charity"></textarea>
+                </div>
+              </div>
+            </section>
+
+            <section class="donation-step-panel" data-step="2" aria-labelledby="donation-step-three" hidden>
+              <h4 class="donation-step-title" id="donation-step-three" tabindex="-1">Review your donation</h4>
+              <p class="donation-review-intro">Please check these details before finishing.</p>
+              <dl class="donation-review-list">
+                <div><dt>Campaign</dt><dd id="review-campaign"></dd></div>
+                <div><dt>Donation type</dt><dd id="review-type"></dd></div>
+                <div id="review-amount-row" hidden><dt>Amount</dt><dd id="review-amount"></dd></div>
+                <div id="review-items-row" hidden><dt>Items</dt><dd id="review-items"></dd></div>
+                <div><dt id="review-date-label">Donation date</dt><dd id="review-date"></dd></div>
+                <div id="review-receipt-row" hidden><dt>Receipt</dt><dd id="review-receipt"></dd></div>
+                <div id="review-notes-row" hidden><dt>Additional notes</dt><dd id="review-notes"></dd></div>
+              </dl>
+            </section>
+
+            <div class="donation-wizard-feedback" id="donation-wizard-feedback" role="status" hidden></div>
+            <div class="form-actions donation-wizard-actions">
+              <button type="button" class="btn btn-secondary" id="donation-previous" hidden>Back</button>
+              <button type="button" class="btn btn-primary" id="donation-next">Continue</button>
+              <button type="submit" class="btn btn-primary" id="donation-finish" hidden>Finish preview</button>
+            </div>
+          </form>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    (() => {
+      const form = document.getElementById("donation-wizard-form");
+      const steps = Array.from(form.querySelectorAll(".donation-step-panel"));
+      const indicators = Array.from(document.querySelectorAll("[data-step-indicator]"));
+      const previousButton = document.getElementById("donation-previous");
+      const nextButton = document.getElementById("donation-next");
+      const finishButton = document.getElementById("donation-finish");
+      const caption = document.getElementById("donation-step-caption");
+      const feedback = document.getElementById("donation-wizard-feedback");
+      const typeInputs = Array.from(form.querySelectorAll('input[name="donation_type"]'));
+      const amountInput = document.getElementById("user-don-amount");
+      const itemsInput = document.getElementById("user-don-items");
+      const financialDateInput = document.getElementById("financial-donation-date");
+      const preferredDateInput = document.getElementById("user-don-date");
+      const receiptInput = document.getElementById("user-don-receipt");
+      let currentStep = 0;
+
+      const selectedType = () => typeInputs.find((input) => input.checked)?.value || "";
+
+      const todayAsLocalDate = () => {
+        const today = new Date();
+        const year = today.getFullYear();
+        const month = String(today.getMonth() + 1).padStart(2, "0");
+        const day = String(today.getDate()).padStart(2, "0");
+        return `${year}-${month}-${day}`;
+      };
+
+      const updateDetailsFields = () => {
+        const type = selectedType();
+        const financialFields = document.getElementById("financial-fields");
+        const nonFinancialFields = document.getElementById("non-financial-fields");
+        const financialDateFields = document.getElementById("financial-date-fields");
+        const receiptFields = document.getElementById("financial-receipt-fields");
+        const nonFinancialDateFields = document.getElementById("non-financial-date-fields");
+        financialFields.hidden = type !== "Financial";
+        nonFinancialFields.hidden = type !== "Non-Financial";
+        financialDateFields.hidden = type !== "Financial";
+        receiptFields.hidden = type !== "Financial";
+        nonFinancialDateFields.hidden = type !== "Non-Financial";
+        amountInput.required = type === "Financial";
+        itemsInput.required = type === "Non-Financial";
+        const today = todayAsLocalDate();
+        financialDateInput.max = today;
+        if (!financialDateInput.value) {
+          financialDateInput.value = today;
+        }
+        financialDateInput.required = type === "Financial";
+        preferredDateInput.required = type === "Non-Financial";
+      };
+
+      const updateReview = () => {
+        const type = selectedType();
+        document.getElementById("review-campaign").textContent =
+          document.getElementById("user-campaign").value;
+        document.getElementById("review-type").textContent = type;
+        document.getElementById("review-date").textContent =
+          type === "Financial" ? financialDateInput.value : preferredDateInput.value;
+        document.getElementById("review-date-label").textContent =
+          type === "Financial" ? "Donation date" : "Preferred date";
+
+        const amountRow = document.getElementById("review-amount-row");
+        const itemsRow = document.getElementById("review-items-row");
+        const receiptRow = document.getElementById("review-receipt-row");
+        amountRow.hidden = type !== "Financial";
+        itemsRow.hidden = type !== "Non-Financial";
+        receiptRow.hidden = type !== "Financial" || receiptInput.files.length === 0;
+        document.getElementById("review-amount").textContent =
+          `RM ${Number(amountInput.value).toFixed(2)}`;
+        document.getElementById("review-items").textContent = itemsInput.value;
+        document.getElementById("review-receipt").textContent =
+          receiptInput.files[0]?.name || "";
+
+        const notes = document.getElementById("user-don-notes").value.trim();
+        const notesRow = document.getElementById("review-notes-row");
+        notesRow.hidden = !notes;
+        document.getElementById("review-notes").textContent = notes;
+      };
+
+      const showStep = (stepIndex) => {
+        currentStep = stepIndex;
+        steps.forEach((step, index) => {
+          step.hidden = index !== currentStep;
+        });
+        indicators.forEach((indicator, index) => {
+          indicator.classList.toggle("is-current", index === currentStep);
+          indicator.classList.toggle("is-complete", index < currentStep);
+          if (index === currentStep) {
+            indicator.setAttribute("aria-current", "step");
+          } else {
+            indicator.removeAttribute("aria-current");
+          }
+        });
+
+        caption.textContent = `Step ${currentStep + 1} of ${steps.length}`;
+        previousButton.hidden = currentStep === 0;
+        nextButton.hidden = currentStep === steps.length - 1;
+        finishButton.hidden = currentStep !== steps.length - 1;
+        feedback.hidden = true;
+        if (currentStep === steps.length - 1) {
+          updateReview();
+        }
+        steps[currentStep].querySelector(".donation-step-title").focus();
+      };
+
+      const validateCurrentStep = () => {
+        receiptInput.setCustomValidity("");
+        const invalidField = steps[currentStep].querySelector(":invalid");
+        if (invalidField) {
+          invalidField.reportValidity();
+          return false;
+        }
+        if (currentStep === 1 && selectedType() === "Financial" && receiptInput.files.length) {
+          const receipt = receiptInput.files[0];
+          if (!receipt.name.toLowerCase().endsWith(".pdf") ||
+              (receipt.type && receipt.type !== "application/pdf")) {
+            receiptInput.setCustomValidity("Please choose a PDF receipt.");
+            receiptInput.reportValidity();
+            return false;
+          }
+        }
+        return true;
+      };
+
+      typeInputs.forEach((input) => input.addEventListener("change", updateDetailsFields));
+      receiptInput.addEventListener("change", () => receiptInput.setCustomValidity(""));
+
+      nextButton.addEventListener("click", () => {
+        if (validateCurrentStep()) {
+          showStep(currentStep + 1);
+        }
+      });
+
+      previousButton.addEventListener("click", () => {
+        showStep(currentStep - 1);
+      });
+
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        if (!validateCurrentStep()) {
+          return;
+        }
+        feedback.textContent =
+          "Preview complete. This donation has not been saved because the form is not connected to the database yet.";
+        feedback.hidden = false;
+      });
+
+      updateDetailsFields();
+      showStep(0);
+    })();
+  </script>
+</body>
+</html>

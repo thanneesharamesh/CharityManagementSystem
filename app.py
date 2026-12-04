@@ -263,6 +263,25 @@ def login():
 def donate_page():
     return render_template("donate.html")
 
+
+@app.route("/donate/new")
+@role_required("User")
+def donate_new_page():
+    return render_template("donate-new.html")
+
+
+@app.route("/donate/update")
+@role_required("User")
+def donate_update_page():
+    return render_template("donate-update.html")
+
+
+@app.route("/donate/history")
+@role_required("User")
+def donate_history_page():
+    return render_template("donate-history.html")
+
+
 @app.route("/assistance-distribution")
 @role_required("Admin")
 def assistance_distribution_page():

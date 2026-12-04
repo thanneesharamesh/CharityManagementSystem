@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Donation History | Charity Management</title>
+  <script>document.documentElement.classList.add("has-sidebar-menu");</script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+  <script src="{{ url_for('static', filename='sidebar.js') }}" defer></script>
+</head>
+<body>
+  <div class="app-layout">
+    <aside class="sidebar">
+      <div class="brand">
+        <h1>Charity Management</h1>
+        <p>Centralised Non-Profit Portal</p>
+      </div>
+      <div class="nav-group-label">User Modules</div>
+      <a href="{{ url_for('request_aid_page') }}" class="nav-item">Request Aid</a>
+      <a href="{{ url_for('volunteer_registration_page') }}" class="nav-item">Volunteer Registration</a>
+      <a href="{{ url_for('donate_page') }}" class="nav-item active" aria-current="page">Donate</a>
+    </aside>
+
+    <main class="main-content">
+      <div class="module-wrapper donate-module-wrapper">
+        {% include "_account_toolbar.html" %}
+        <a href="{{ url_for('donate_page') }}" class="btn btn-secondary btn-sm donation-page-back">&larr; Back to donations</a>
+        <div class="page-header">
+          <h2>My donation history</h2>
+          <p>Review your donations and their verification status.</p>
+        </div>
+
+        <section class="card">
+          <div class="table-toolbar">
+            <div class="table-filters" aria-label="Donation history filters">
+              <label class="sr-only" for="history-search">Search donations</label>
+              <input type="search" id="history-search" class="search-input" placeholder="Search donation or campaign...">
+              <label class="sr-only" for="history-type">Donation type</label>
+              <select id="history-type" class="filter-select">
+                <option value="">All types</option>
+                <option>Financial</option>
+                <option>Non-Financial</option>
+              </select>
+              <label class="sr-only" for="history-status">Donation status</label>
+              <select id="history-status" class="filter-select">
+                <option value="">All statuses</option>
+                <option>Pending Verification</option>
+                <option>Verified</option>
+              </select>
+              <label class="sr-only" for="history-date-from">From date</label>
+              <input type="date" id="history-date-from" class="filter-date" aria-label="From date">
+              <label class="sr-only" for="history-date-to">To date</label>
+              <input type="date" id="history-date-to" class="filter-date" aria-label="To date">
+              <label class="sr-only" for="history-sort">Sort donation history</label>
+              <select id="history-sort" class="filter-select">
+                <option>Latest</option>
+                <option>Oldest</option>
+              </select>
+              <button type="button" class="btn btn-secondary btn-sm">Reset</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Donation ID</th>
+                  <th>Campaign</th>
+                  <th>Type</th>
+                  <th>Amount / Details</th>
+                  <th>Date</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>DON-1045</td>
+                  <td>Community Food Bank Drive</td>
+                  <td><span class="badge badge-yellow">Non-Financial</span></td>
+                  <td>10 Boxes Canned Food &amp; Rice</td>
+                  <td>2026-11-19</td>
+                  <td><span class="badge badge-yellow">Pending Verification</span></td>
+                  <td class="actions-cell">
+                    <a href="{{ url_for('donate_update_page') }}" class="btn btn-sm btn-edit">Update</a>
+                    <button type="button" class="btn btn-sm btn-delete">Cancel</button>
+                  </td>
+                </tr>
+                <tr>
+                  <td>DON-1038</td>
+                  <td>Penang Flood Relief Fund</td>
+                  <td><span class="badge badge-blue">Financial</span></td>
+                  <td>RM 200.00</td>
+                  <td>2026-11-12</td>
+                  <td><span class="badge badge-green">Verified</span></td>
+                  <td class="actions-cell">
+                    <button type="button" class="btn btn-sm btn-disabled" disabled>Locked</button>
+                  </td>
+                </tr>
+                <tr>
+                  <td>DON-1019</td>
+                  <td>Back-to-School Youth Support</td>
+                  <td><span class="badge badge-blue">Financial</span></td>
+                  <td>RM 150.00</td>
+                  <td>2026-10-28</td>
+                  <td><span class="badge badge-green">Verified</span></td>
+                  <td class="actions-cell">
+                    <button type="button" class="btn btn-sm btn-disabled" disabled>Locked</button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="table-pagination">
+            <p class="pagination-summary">Showing 1–10 of 24 entries</p>
+            <nav class="pagination" aria-label="Donation history pages">
+              <button type="button" class="page-btn" disabled>Previous</button>
+              <button type="button" class="page-btn active" aria-current="page">1</button>
+              <button type="button" class="page-btn">2</button>
+              <button type="button" class="page-btn">3</button>
+              <button type="button" class="page-btn">Next</button>
+            </nav>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+</body>
+</html>
