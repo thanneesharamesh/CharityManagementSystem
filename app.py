@@ -18,6 +18,12 @@ ASSISTANCE_TYPES = {
     "hygiene": "Hygiene Kit",
     "voucher": "Cash Voucher",
 }
+INITIAL_ASSISTANCE_STOCK = {
+    "Food Pack": 145,
+    "Medical Kit": 62,
+    "Hygiene Kit": 98,
+    "Cash Voucher": 30,
+}
 ROLE_HOME_ENDPOINTS = {
     "User": "donate_page",
     "Admin": "donor_beneficiary_management_page",
@@ -164,6 +170,26 @@ def init_db():
                 },
             ],
         )
+        conn.execute(text("""
+            CREATE TABLE IF NOT EXISTS assistance_inventory (
+                assistance_type VARCHAR(50) PRIMARY KEY,
+                remaining_quantity INTEGER NOT NULL CHECK (remaining_quantity >= 0)
+            )
+        """))
+        conn.execute(
+            text("""
+                INSERT INTO assistance_inventory (assistance_type, remaining_quantity)
+                VALUES (:assistance_type, :remaining_quantity)
+                ON CONFLICT (assistance_type) DO NOTHING
+            """),
+            [
+                {
+                    "assistance_type": assistance_type,
+                    "remaining_quantity": quantity,
+                }
+                for assistance_type, quantity in INITIAL_ASSISTANCE_STOCK.items()
+            ],
+        )
 
 
 @app.route("/")
@@ -303,15 +329,26 @@ def render_distribution_records_page(form_values=None):
                     """)
                 ).mappings().all()
             ]
+            remaining_stock = {
+                row["assistance_type"]: row["remaining_quantity"]
+                for row in conn.execute(
+                    text("""
+                        SELECT assistance_type, remaining_quantity
+                        FROM assistance_inventory
+                    """)
+                ).mappings().all()
+            }
     except SQLAlchemyError:
-        app.logger.exception("Could not load distribution records.")
-        flash("Distribution records could not be loaded. Please try again.", "error")
+        app.logger.exception("Could not load distribution records or inventory.")
+        flash("Distribution records or inventory could not be loaded. Please try again.", "error")
         distribution_records = []
+        remaining_stock = {}
         records_load_error = True
 
     return render_template(
         "assistance-distribution.html",
         distribution_records=distribution_records,
+        remaining_stock=remaining_stock,
         records_load_error=records_load_error,
         assistance_types=ASSISTANCE_TYPES,
         form_values=form_values or {},
@@ -363,6 +400,7 @@ def create_distribution_record():
         flash(error, "error")
         return render_distribution_records_page(form_values)
 
+    stock_error = None
     try:
         with engine.begin() as conn:
             conn.execute(text("LOCK TABLE distribution_records IN EXCLUSIVE MODE"))
@@ -376,27 +414,64 @@ def create_distribution_record():
                     WHERE record_id ~ '^DIST-[0-9]+$'
                 """),
             ).scalar_one()
-            record_id = f"DIST-{next_id:03d}"
-            saved_record_id = conn.execute(
+            distribution_type = ASSISTANCE_TYPES[assistance_type]
+            remaining_quantity = conn.execute(
                 text("""
-                    INSERT INTO distribution_records
-                        (record_id, beneficiary, assistance_type, quantity, distribution_date, notes)
-                    VALUES
-                        (:record_id, :beneficiary, :assistance_type, :quantity, :distribution_date, :notes)
-                    RETURNING record_id
+                    SELECT remaining_quantity
+                    FROM assistance_inventory
+                    WHERE assistance_type = :assistance_type
+                    FOR UPDATE
                 """),
-                {
-                    "record_id": record_id,
-                    "beneficiary": beneficiary,
-                    "assistance_type": ASSISTANCE_TYPES[assistance_type],
-                    "quantity": quantity,
-                    "distribution_date": distribution_date,
-                    "notes": notes,
-                },
-            ).scalar_one()
+                {"assistance_type": distribution_type},
+            ).scalar_one_or_none()
+            if remaining_quantity is None:
+                app.logger.error(
+                    "Inventory row is missing for assistance type %s.",
+                    distribution_type,
+                )
+                stock_error = "Inventory is unavailable for this assistance type. Please try again."
+            elif quantity > remaining_quantity:
+                stock_error = (
+                    f"Only {remaining_quantity} {distribution_type} units remain; "
+                    f"requested quantity is {quantity}."
+                )
+            else:
+                conn.execute(
+                    text("""
+                        UPDATE assistance_inventory
+                        SET remaining_quantity = remaining_quantity - :quantity
+                        WHERE assistance_type = :assistance_type
+                    """),
+                    {
+                        "assistance_type": distribution_type,
+                        "quantity": quantity,
+                    },
+                )
+                record_id = f"DIST-{next_id:03d}"
+                saved_record_id = conn.execute(
+                    text("""
+                        INSERT INTO distribution_records
+                            (record_id, beneficiary, assistance_type, quantity, distribution_date, notes)
+                        VALUES
+                            (:record_id, :beneficiary, :assistance_type, :quantity, :distribution_date, :notes)
+                        RETURNING record_id
+                    """),
+                    {
+                        "record_id": record_id,
+                        "beneficiary": beneficiary,
+                        "assistance_type": distribution_type,
+                        "quantity": quantity,
+                        "distribution_date": distribution_date,
+                        "notes": notes,
+                    },
+                ).scalar_one()
     except SQLAlchemyError:
         app.logger.exception("Could not create distribution record.")
         flash("The distribution record could not be saved. Please try again.", "error")
+        return render_distribution_records_page(form_values)
+
+    if stock_error:
+        flash(stock_error, "error")
         return render_distribution_records_page(form_values)
 
     flash(f"Distribution record {saved_record_id} created.", "success")
@@ -407,6 +482,8 @@ def create_distribution_record():
 @role_required("Admin")
 def update_distribution_record():
     record_id = request.form.get("record_id", "").strip()
+    beneficiary_value = request.form.get("beneficiary")
+    beneficiary = beneficiary_value.strip() if beneficiary_value is not None else None
     assistance_type = request.form.get("assistance_type", "").strip()
     quantity_value = request.form.get("quantity", "").strip()
     distribution_date_value = request.form.get("distribution_date", "").strip()
@@ -424,7 +501,11 @@ def update_distribution_record():
 
     if not record_id:
         error = "Select a distribution record to update."
-    elif assistance_type not in ASSISTANCE_TYPES.values():
+    elif beneficiary is not None and not beneficiary:
+        error = "Enter a beneficiary name or ID."
+    elif beneficiary is not None and len(beneficiary) > 120:
+        error = "Beneficiary name or ID must be 120 characters or fewer."
+    elif assistance_type not in ASSISTANCE_TYPES:
         error = "Select a valid assistance type."
     elif quantity is None or quantity < 1 or quantity > 2147483647:
         error = "Quantity must be a whole number greater than zero."
@@ -439,35 +520,124 @@ def update_distribution_record():
         flash(error, "error")
         return redirect(url_for("assistance_distribution_page"))
 
+    stock_error = None
     try:
         with engine.begin() as conn:
-            updated_record_id = conn.execute(
+            existing_record = conn.execute(
                 text("""
-                    UPDATE distribution_records
-                    SET assistance_type = :assistance_type,
-                        quantity = :quantity,
-                        distribution_date = :distribution_date,
-                        notes = :notes
+                    SELECT beneficiary, assistance_type, quantity
+                    FROM distribution_records
                     WHERE record_id = :record_id
-                    RETURNING record_id
+                    FOR UPDATE
                 """),
                 {
                     "record_id": record_id,
-                    "assistance_type": assistance_type,
-                    "quantity": quantity,
-                    "distribution_date": distribution_date,
-                    "notes": notes,
                 },
-            ).scalar_one_or_none()
+            ).mappings().first()
+            if existing_record is None:
+                updated_record_id = None
+            else:
+                old_assistance_type = existing_record["assistance_type"]
+                new_assistance_type = ASSISTANCE_TYPES[assistance_type]
+                inventory_rows = conn.execute(
+                    text("""
+                        SELECT assistance_type, remaining_quantity
+                        FROM assistance_inventory
+                        WHERE assistance_type IN (:old_type, :new_type)
+                        ORDER BY assistance_type
+                        FOR UPDATE
+                    """),
+                    {
+                        "old_type": old_assistance_type,
+                        "new_type": new_assistance_type,
+                    },
+                ).mappings().all()
+                inventory = {
+                    row["assistance_type"]: row["remaining_quantity"]
+                    for row in inventory_rows
+                }
+                if old_assistance_type not in inventory or new_assistance_type not in inventory:
+                    app.logger.error(
+                        "Inventory row is missing while updating distribution record %s.",
+                        record_id,
+                    )
+                    stock_error = "Inventory is unavailable for this update. Please try again."
+                    updated_record_id = None
+                else:
+                    available_quantity = inventory[new_assistance_type]
+                    if old_assistance_type == new_assistance_type:
+                        available_quantity += existing_record["quantity"]
+
+                    if quantity > available_quantity:
+                        stock_error = (
+                            f"Only {available_quantity} {new_assistance_type} units would remain "
+                            f"available; requested quantity is {quantity}."
+                        )
+                        updated_record_id = None
+                    else:
+                        stock_adjustments = {
+                            old_assistance_type: existing_record["quantity"],
+                        }
+                        stock_adjustments[new_assistance_type] = (
+                            stock_adjustments.get(new_assistance_type, 0) - quantity
+                        )
+                        for assistance_type_name, adjustment in stock_adjustments.items():
+                            if adjustment:
+                                conn.execute(
+                                    text("""
+                                        UPDATE assistance_inventory
+                                        SET remaining_quantity = remaining_quantity + :adjustment
+                                        WHERE assistance_type = :assistance_type
+                                    """),
+                                    {
+                                        "assistance_type": assistance_type_name,
+                                        "adjustment": adjustment,
+                                    },
+                                )
+
+                        updated_record_id = conn.execute(
+                            text("""
+                                UPDATE distribution_records
+                                SET beneficiary = :beneficiary,
+                                    assistance_type = :assistance_type,
+                                    quantity = :quantity,
+                                    distribution_date = :distribution_date,
+                                    notes = :notes
+                                WHERE record_id = :record_id
+                                RETURNING record_id
+                            """),
+                            {
+                                "record_id": record_id,
+                                "beneficiary": (
+                                    existing_record["beneficiary"]
+                                    if beneficiary is None
+                                    else beneficiary
+                                ),
+                                "assistance_type": new_assistance_type,
+                                "quantity": quantity,
+                                "distribution_date": distribution_date,
+                                "notes": notes,
+                            },
+                        ).scalar_one_or_none()
     except SQLAlchemyError:
         app.logger.exception("Could not update distribution record.")
         flash("The distribution record could not be updated. Please try again.", "error")
         return redirect(url_for("assistance_distribution_page"))
 
+    if stock_error:
+        flash(stock_error, "error")
+        return redirect(url_for("assistance_distribution_page"))
+
     if updated_record_id is None:
         flash("The distribution record could not be found.", "error")
     else:
-        flash(f"Distribution record {updated_record_id} updated.", "success")
+        flash(
+            f"Distribution record {updated_record_id} and current stock updated.",
+            "success",
+        )
+        return redirect(
+            url_for("assistance_distribution_page", _anchor="assistance-history")
+        )
     return redirect(url_for("assistance_distribution_page"))
 
 
