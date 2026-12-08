@@ -30,6 +30,22 @@
           <p>Choose a campaign and donation type, add your details, and review before finishing.</p>
         </div>
 
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            {% for category, message in messages %}
+              <div class="login-messages{% if category == 'success' %} login-messages-success{% endif %}" role="status">
+                <p>{{ message }}</p>
+              </div>
+            {% endfor %}
+          {% endif %}
+        {% endwith %}
+
+        {% if not campaigns %}
+          <div class="login-messages" role="status">
+            <p>There are no active campaigns available for donations right now. Please ask an admin to add or activate a campaign.</p>
+          </div>
+        {% endif %}
+
         <section class="card donation-wizard" aria-labelledby="donation-form-title">
           <h3 class="sr-only" id="donation-form-title">New donation form</h3>
           <div class="donation-wizard-heading">
@@ -51,7 +67,7 @@
             </li>
           </ol>
 
-          <form id="donation-wizard-form" novalidate>
+          <form id="donation-wizard-form" method="post" enctype="multipart/form-data" novalidate>
             <section class="donation-step-panel" data-step="0" aria-labelledby="donation-step-one">
               <h4 class="donation-step-title" id="donation-step-one" tabindex="-1">What would you like to support?</h4>
               <div class="form-grid">
@@ -59,11 +75,9 @@
                   <label for="user-campaign">Charitable campaign</label>
                   <select id="user-campaign" name="campaign" required>
                     <option value="">Choose a campaign</option>
-                    <option>General</option>
-                    <option>Penang Flood Relief Fund</option>
-                    <option>Community Food Bank Drive</option>
-                    <option>Back-to-School Youth Support</option>
-                    <option>Medical Aid for Seniors</option>
+                    {% for campaign in campaigns %}
+                      <option value="{{ campaign.campaign_id }}">{{ campaign.campaign_name }}</option>
+                    {% endfor %}
                   </select>
                 </div>
 
@@ -92,6 +106,20 @@
             <section class="donation-step-panel" data-step="1" aria-labelledby="donation-step-two" hidden>
               <h4 class="donation-step-title" id="donation-step-two" tabindex="-1">Add your donation details</h4>
               <div class="form-grid">
+                <div class="form-group">
+                  <label for="donor-type">Donating as</label>
+                  <select id="donor-type" name="donor_type" required>
+                    <option value="">Choose a donor type</option>
+                    <option value="Individual">Individual</option>
+                    <option value="Organisation">Organisation</option>
+                  </select>
+                </div>
+
+                <div class="form-group full-width">
+                  <label for="donor-address">Address</label>
+                  <textarea id="donor-address" name="address" maxlength="255" required placeholder="Enter your mailing or organisation address"></textarea>
+                </div>
+
                 <div class="form-group full-width" id="financial-fields" hidden>
                   <label for="user-don-amount">Donation amount (RM)</label>
                   <input type="number" id="user-don-amount" name="amount" min="1" step="0.01" placeholder="e.g. 100.00">
@@ -131,6 +159,8 @@
               <dl class="donation-review-list">
                 <div><dt>Campaign</dt><dd id="review-campaign"></dd></div>
                 <div><dt>Donation type</dt><dd id="review-type"></dd></div>
+                <div><dt>Donating as</dt><dd id="review-donor-type"></dd></div>
+                <div><dt>Address</dt><dd id="review-address"></dd></div>
                 <div id="review-amount-row" hidden><dt>Amount</dt><dd id="review-amount"></dd></div>
                 <div id="review-items-row" hidden><dt>Items</dt><dd id="review-items"></dd></div>
                 <div><dt id="review-date-label">Donation date</dt><dd id="review-date"></dd></div>
@@ -142,8 +172,8 @@
             <div class="donation-wizard-feedback" id="donation-wizard-feedback" role="status" hidden></div>
             <div class="form-actions donation-wizard-actions">
               <button type="button" class="btn btn-secondary" id="donation-previous" hidden>Back</button>
-              <button type="button" class="btn btn-primary" id="donation-next">Continue</button>
-              <button type="submit" class="btn btn-primary" id="donation-finish" hidden>Finish preview</button>
+              <button type="button" class="btn btn-primary" id="donation-next" {% if not campaigns %}disabled{% endif %}>Continue</button>
+              <button type="submit" class="btn btn-primary" id="donation-finish" hidden>Submit donation</button>
             </div>
           </form>
         </section>
@@ -164,6 +194,8 @@
       const typeInputs = Array.from(form.querySelectorAll('input[name="donation_type"]'));
       const amountInput = document.getElementById("user-don-amount");
       const itemsInput = document.getElementById("user-don-items");
+      const donorTypeInput = document.getElementById("donor-type");
+      const donorAddressInput = document.getElementById("donor-address");
       const financialDateInput = document.getElementById("financial-donation-date");
       const preferredDateInput = document.getElementById("user-don-date");
       const receiptInput = document.getElementById("user-don-receipt");
@@ -204,9 +236,12 @@
 
       const updateReview = () => {
         const type = selectedType();
+        const campaignInput = document.getElementById("user-campaign");
         document.getElementById("review-campaign").textContent =
-          document.getElementById("user-campaign").value;
+          campaignInput.selectedOptions[0]?.textContent.trim() || "";
         document.getElementById("review-type").textContent = type;
+        document.getElementById("review-donor-type").textContent = donorTypeInput.value;
+        document.getElementById("review-address").textContent = donorAddressInput.value.trim();
         document.getElementById("review-date").textContent =
           type === "Financial" ? financialDateInput.value : preferredDateInput.value;
         document.getElementById("review-date-label").textContent =
@@ -289,13 +324,9 @@
       });
 
       form.addEventListener("submit", (event) => {
-        event.preventDefault();
         if (!validateCurrentStep()) {
-          return;
+          event.preventDefault();
         }
-        feedback.textContent =
-          "Preview complete. This donation has not been saved because the form is not connected to the database yet.";
-        feedback.hidden = false;
       });
 
       updateDetailsFields();
