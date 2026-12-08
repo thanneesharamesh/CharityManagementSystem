@@ -1,4 +1,6 @@
 import os
+import re
+import unicodedata
 from decimal import Decimal, InvalidOperation
 from datetime import date, datetime, timezone
 from functools import wraps
@@ -23,6 +25,25 @@ ROLE_HOME_ENDPOINTS = {
     "User": "donate_page",
     "Admin": "donor_beneficiary_management_page",
 }
+EMAIL_PATTERN = re.compile(
+    r"[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@"
+    r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
+    r"(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*"
+    r"\.[A-Za-z]{2,63}"
+)
+
+
+def valid_phone_number(phone):
+    allowed_characters = set("+0123456789 ().-")
+    if not phone or any(character not in allowed_characters for character in phone):
+        return False
+    if phone.count("+") > 1 or ("+" in phone and not phone.startswith("+")):
+        return False
+    if not re.fullmatch(r"\+?(?:[0-9(])[0-9 ().-]*[0-9]", phone):
+        return False
+
+    digits = [character for character in phone if character in "0123456789"]
+    return 7 <= len(digits) <= 15 and bool(digits)
 
 load_dotenv()
 
@@ -842,23 +863,60 @@ def logout():
 @app.route("/register", methods=["GET", "POST"])
 def register():
     if request.method == "POST":
-        full_name = request.form.get("full_name", "").strip()
+        full_name = " ".join(
+            unicodedata.normalize("NFC", request.form.get("full_name", "")).split()
+        )
         phone = request.form.get("phone", "").strip()
         email = request.form.get("email", "").strip()
         password = request.form.get("password", "")
         confirm_password = request.form.get("confirm_password", "")
+        form_values = {
+            "full_name": full_name,
+            "phone": phone,
+            "email": email,
+        }
+
+        def render_registration_form():
+            return render_template(
+                "create-account.html",
+                app_name=APP_NAME,
+                form_values=form_values,
+            )
 
         if not all([full_name, phone, email, password, confirm_password]):
             flash("All fields are required.")
-            return render_template("create-account.html", app_name=APP_NAME)
+            return render_registration_form()
+
+        valid_name_characters = all(
+            character.isalpha()
+            or unicodedata.category(character).startswith("M")
+            or character in " .'-’"
+            for character in full_name
+        )
+        if (
+            not full_name
+            or len(full_name) > 100
+            or not valid_name_characters
+            or not any(character.isalpha() for character in full_name)
+        ):
+            flash("Enter a valid full name.")
+            return render_registration_form()
+
+        if not valid_phone_number(phone) or len(phone) > 15:
+            flash("Enter a valid phone number.")
+            return render_registration_form()
+
+        if len(email) > 100 or not EMAIL_PATTERN.fullmatch(email):
+            flash("Enter a valid email address with a domain ending such as .com or .org.")
+            return render_registration_form()
 
         if password != confirm_password:
             flash("Passwords do not match.")
-            return render_template("create-account.html", app_name=APP_NAME)
+            return render_registration_form()
 
         if len(password) < 8:
             flash("Password must be at least 8 characters.")
-            return render_template("create-account.html", app_name=APP_NAME)
+            return render_registration_form()
 
         register_date = datetime.now(timezone.utc).date()
 
@@ -874,13 +932,13 @@ def register():
             else:
                 app.logger.error("Supabase sign-up failed: %s", error.message)
                 flash("Registration is temporarily unavailable. Please try again.")
-            return render_template("create-account.html", app_name=APP_NAME)
+            return render_registration_form()
 
         auth_user = auth_response.user
         if not auth_user:
             app.logger.error("Supabase sign-up returned no user.")
             flash("Registration failed. Please try again.")
-            return render_template("create-account.html", app_name=APP_NAME)
+            return render_registration_form()
 
         auth_user_id = UUID(auth_user.id)
         email_verified = auth_user.email_confirmed_at is not None
@@ -935,7 +993,7 @@ def register():
                     "Your account was created, but its profile could not be linked. "
                     "Please contact support."
                 )
-                return render_template("create-account.html", app_name=APP_NAME)
+                return render_registration_form()
 
             if email_verified:
                 flash("Registration successful", "success")
@@ -955,9 +1013,9 @@ def register():
                 "Your account was created, but its profile could not be saved or linked. "
                 "Please contact support."
             )
-            return render_template("create-account.html", app_name=APP_NAME)
+            return render_registration_form()
 
-    return render_template("create-account.html", app_name=APP_NAME)
+    return render_template("create-account.html", app_name=APP_NAME, form_values={})
 
 if __name__ == "__main__":
     init_db()

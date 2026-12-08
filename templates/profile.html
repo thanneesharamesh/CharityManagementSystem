@@ -20,55 +20,57 @@
     </aside>
 
     <main class="main-content">
-      <div class="module-wrapper">
+      <div class="module-wrapper profile-module-wrapper">
         {% include "_account_toolbar.html" %}
-        <div class="page-header">
-          <h2>My Profile</h2>
-          <p>Update your name and phone number.</p>
+        <div class="profile-content">
+          <div class="page-header">
+            <h2>My Profile</h2>
+            <p>Update your name and phone number.</p>
+          </div>
+
+          {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+              {% for category, message in messages %}
+                <div class="login-messages{% if category == 'success' %} login-messages-success{% endif %}" role="status">
+                  <p>{{ message }}</p>
+                </div>
+              {% endfor %}
+            {% endif %}
+          {% endwith %}
+
+          <section class="card profile-card">
+            <form method="post" action="{{ url_for('profile_page') }}">
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="profile-name">Full name</label>
+                  <input type="text" id="profile-name" name="full_name" value="{{ profile.full_name }}" maxlength="100" autocomplete="name" required>
+                </div>
+                <div class="form-group">
+                  <label for="profile-phone">Phone number</label>
+                  <input type="tel" id="profile-phone" name="phone" value="{{ profile.phone }}" maxlength="15" autocomplete="tel" required>
+                </div>
+                <div class="form-group">
+                  <label for="profile-role">Account type</label>
+                  <input type="text" id="profile-role" value="{{ profile.role }}" readonly>
+                </div>
+                <div class="form-group full-width">
+                  <label for="profile-email">Email</label>
+                  <input type="email" id="profile-email" value="{{ profile.email }}" readonly>
+                </div>
+              </div>
+              <div class="form-actions">
+                <button type="submit" class="btn btn-primary">Save changes</button>
+              </div>
+            </form>
+          </section>
+
+          <section class="card profile-card">
+            <h3 class="card-title">Sign out</h3>
+            <form method="post" action="{{ url_for('logout') }}">
+              <button type="submit" class="btn btn-secondary">Log out</button>
+            </form>
+          </section>
         </div>
-
-        {% with messages = get_flashed_messages(with_categories=true) %}
-          {% if messages %}
-            {% for category, message in messages %}
-              <div class="login-messages{% if category == 'success' %} login-messages-success{% endif %}" role="status">
-                <p>{{ message }}</p>
-              </div>
-            {% endfor %}
-          {% endif %}
-        {% endwith %}
-
-        <section class="card profile-card">
-          <form method="post" action="{{ url_for('profile_page') }}">
-            <div class="form-grid">
-              <div class="form-group">
-                <label for="profile-name">Full name</label>
-                <input type="text" id="profile-name" name="full_name" value="{{ profile.full_name }}" maxlength="100" autocomplete="name" required>
-              </div>
-              <div class="form-group">
-                <label for="profile-phone">Phone number</label>
-                <input type="tel" id="profile-phone" name="phone" value="{{ profile.phone }}" maxlength="15" autocomplete="tel" required>
-              </div>
-              <div class="form-group">
-                <label for="profile-role">Account type</label>
-                <input type="text" id="profile-role" value="{{ profile.role }}" readonly>
-              </div>
-              <div class="form-group full-width">
-                <label for="profile-email">Email</label>
-                <input type="email" id="profile-email" value="{{ profile.email }}" readonly>
-              </div>
-            </div>
-            <div class="form-actions">
-              <button type="submit" class="btn btn-primary">Save changes</button>
-            </div>
-          </form>
-        </section>
-
-        <section class="card profile-card">
-          <h3 class="card-title">Sign out</h3>
-          <form method="post" action="{{ url_for('logout') }}">
-            <button type="submit" class="btn btn-secondary">Log out</button>
-          </form>
-        </section>
       </div>
     </main>
   </div>

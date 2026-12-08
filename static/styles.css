@@ -212,6 +212,11 @@ body.sidebar-menu-open {
   margin-inline: auto;
 }
 
+.profile-module-wrapper {
+  width: 100%;
+  margin-inline: auto;
+}
+
 .account-toolbar {
   display: flex;
   justify-content: flex-end;
@@ -251,6 +256,16 @@ body.sidebar-menu-open {
 
 .profile-card {
   max-width: 640px;
+}
+
+.profile-content {
+  width: 100%;
+  max-width: 640px;
+  margin-inline: auto;
+}
+
+.profile-content .profile-card {
+  max-width: none;
 }
 
 .donation-wizard {
