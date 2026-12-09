@@ -382,9 +382,11 @@ def create_distribution_record():
         distribution_date = None
 
     if not beneficiary:
-        error = "Enter a beneficiary name or ID."
+        error = "Enter a beneficiary name."
+    elif any(not (character.isalpha() or character == " ") for character in beneficiary):
+        error = "Beneficiary name can contain letters and spaces only."
     elif len(beneficiary) > 120:
-        error = "Beneficiary name or ID must be 120 characters or fewer."
+        error = "Beneficiary name must be 120 characters or fewer."
     elif assistance_type not in ASSISTANCE_TYPES:
         error = "Select a valid assistance type."
     elif quantity is None or quantity < 1 or quantity > 2147483647:
@@ -478,6 +480,82 @@ def create_distribution_record():
     return redirect(url_for("assistance_distribution_page"))
 
 
+@app.route("/assistance-distribution/delete-record", methods=["POST"])
+@role_required("Admin")
+def delete_distribution_record():
+    record_id = request.form.get("record_id", "").strip()
+    if not record_id:
+        flash("Select a distribution record to delete.", "error")
+        return redirect(url_for("assistance_distribution_page"))
+
+    deleted_record_id = None
+    inventory_error = False
+    try:
+        with engine.begin() as conn:
+            existing_record = conn.execute(
+                text("""
+                    SELECT assistance_type, quantity
+                    FROM distribution_records
+                    WHERE record_id = :record_id
+                    FOR UPDATE
+                """),
+                {"record_id": record_id},
+            ).mappings().first()
+
+            if existing_record is not None:
+                inventory_row = conn.execute(
+                    text("""
+                        SELECT assistance_type
+                        FROM assistance_inventory
+                        WHERE assistance_type = :assistance_type
+                        FOR UPDATE
+                    """),
+                    {"assistance_type": existing_record["assistance_type"]},
+                ).mappings().first()
+
+                if inventory_row is None:
+                    app.logger.error(
+                        "Inventory row is missing while deleting distribution record %s.",
+                        record_id,
+                    )
+                    inventory_error = True
+                else:
+                    conn.execute(
+                        text("""
+                            UPDATE assistance_inventory
+                            SET remaining_quantity = remaining_quantity + :quantity
+                            WHERE assistance_type = :assistance_type
+                        """),
+                        {
+                            "quantity": existing_record["quantity"],
+                            "assistance_type": existing_record["assistance_type"],
+                        },
+                    )
+                    deleted_record_id = conn.execute(
+                        text("""
+                            DELETE FROM distribution_records
+                            WHERE record_id = :record_id
+                            RETURNING record_id
+                        """),
+                        {"record_id": record_id},
+                    ).scalar_one_or_none()
+    except SQLAlchemyError:
+        app.logger.exception("Could not delete distribution record %s.", record_id)
+        flash("The distribution record could not be deleted. Please try again.", "error")
+        return redirect(url_for("assistance_distribution_page"))
+
+    if inventory_error:
+        flash("Inventory is unavailable; the distribution record was not deleted.", "error")
+    elif deleted_record_id is None:
+        flash("The distribution record could not be found.", "error")
+    else:
+        flash(
+            f"Distribution record {deleted_record_id} deleted and stock restored.",
+            "success",
+        )
+    return redirect(url_for("assistance_distribution_page"))
+
+
 @app.route("/assistance-distribution/update-record", methods=["POST"])
 @role_required("Admin")
 def update_distribution_record():
@@ -502,9 +580,13 @@ def update_distribution_record():
     if not record_id:
         error = "Select a distribution record to update."
     elif beneficiary is not None and not beneficiary:
-        error = "Enter a beneficiary name or ID."
+        error = "Enter a beneficiary name."
+    elif beneficiary is not None and any(
+        not (character.isalpha() or character == " ") for character in beneficiary
+    ):
+        error = "Beneficiary name can contain letters and spaces only."
     elif beneficiary is not None and len(beneficiary) > 120:
-        error = "Beneficiary name or ID must be 120 characters or fewer."
+        error = "Beneficiary name must be 120 characters or fewer."
     elif assistance_type not in ASSISTANCE_TYPES:
         error = "Select a valid assistance type."
     elif quantity is None or quantity < 1 or quantity > 2147483647:

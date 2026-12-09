@@ -65,10 +65,10 @@
             <input type="hidden" id="distribution-record-id" name="record_id">
             <div class="form-grid">
               <div class="form-group">
-                <label for="distribution-beneficiary">Beneficiary Name / ID</label>
+                <label for="distribution-beneficiary">Beneficiary Name</label>
                 <input type="text" id="distribution-beneficiary" name="beneficiary" maxlength="120"
                        value="{{ form_values.get('beneficiary', '') }}"
-                       placeholder="e.g., Ahmad bin Ali (BEN-102)" required
+                       placeholder="e.g., Ahmad bin Ali" required
                        {% if records_load_error %}disabled{% endif %}>
               </div>
               <div class="form-group">
@@ -165,7 +165,6 @@
                       <td>{{ record.distribution_date.isoformat() }}</td>
                       <td>{{ record.notes or 'No notes' }}</td>
                       <td class="actions-cell">
-                        <button type="button" class="btn btn-sm btn-edit">View</button>
                         <button type="button" class="btn btn-sm btn-edit"
                                 data-update-record="{{ record.record_id }}"
                                 data-beneficiary="{{ record.beneficiary or '' }}"
@@ -173,7 +172,11 @@
                                 data-quantity="{{ record.quantity }}"
                                 data-date="{{ record.distribution_date.isoformat() }}"
                                 data-notes="{{ record.notes or '' }}">Update</button>
-                        <button type="button" class="btn btn-sm btn-delete">Delete</button>
+                        <form method="post" action="{{ url_for('delete_distribution_record') }}"
+                              class="delete-record-form" data-delete-record="{{ record.record_id }}">
+                          <input type="hidden" name="record_id" value="{{ record.record_id }}">
+                          <button type="submit" class="btn btn-sm btn-delete">Delete</button>
+                        </form>
                       </td>
                     </tr>
                   {% endfor %}
@@ -204,6 +207,7 @@
             <form id="update-assistance-form" method="post"
                   action="{{ url_for('update_distribution_record') }}">
               <input type="hidden" id="update-assistance-record-id" name="record_id">
+              <input type="hidden" id="update-assistance-notes" name="notes">
               <div class="form-grid">
                 <div class="form-group">
                   <label for="update-assistance-type">Assistance Type</label>
@@ -225,13 +229,6 @@
                   <label for="update-assistance-date">Distribution Date</label>
                   <input type="date" id="update-assistance-date" name="distribution_date"
                          required {% if records_load_error %}disabled{% endif %}>
-                </div>
-                <div class="form-group full-width">
-                  <label for="update-assistance-notes">Distribution Details / Notes</label>
-                  <textarea id="update-assistance-notes" name="notes" rows="2"
-                            maxlength="2000"
-                            placeholder="Optional remarks or delivery location..."
-                            {% if records_load_error %}disabled{% endif %}></textarea>
                 </div>
               </div>
               <div class="form-actions">
@@ -449,8 +446,13 @@
     const distributionSubmitButton = document.getElementById("distribution-submit-button");
     const distributionFormTitle = document.getElementById("distribution-form-title");
     const createAction = distributionForm.action;
+    const beneficiaryInput = document.getElementById("distribution-beneficiary");
     const updateAssistanceForm = document.getElementById("update-assistance-form");
     const updateAssistanceSubmit = document.getElementById("update-assistance-submit");
+
+    beneficiaryInput.addEventListener("input", () => {
+      beneficiaryInput.value = beneficiaryInput.value.replace(/[^\p{L} ]/gu, "");
+    });
 
     distributionForm.addEventListener("reset", () => {
       distributionRecordId.value = "";
@@ -460,6 +462,7 @@
     });
     updateAssistanceForm.addEventListener("reset", () => {
       document.getElementById("update-assistance-record-id").value = "";
+      document.getElementById("update-assistance-notes").value = "";
       updateAssistanceSubmit.disabled = true;
     });
     document.querySelectorAll("[data-update-record]").forEach(button => {
@@ -492,6 +495,14 @@
           block: "start",
         });
         document.getElementById("distribution-beneficiary").focus();
+      });
+    });
+    document.querySelectorAll("[data-delete-record]").forEach(form => {
+      form.addEventListener("submit", event => {
+        const recordId = form.dataset.deleteRecord;
+        if (!window.confirm(`Are you sure you want to delete distribution record ${recordId}?`)) {
+          event.preventDefault();
+        }
       });
     });
   </script>

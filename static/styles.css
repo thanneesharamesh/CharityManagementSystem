@@ -840,6 +840,10 @@ th {
   flex-wrap: wrap;
 }
 
+.delete-record-form {
+  display: contents;
+}
+
 .badge {
   display: inline-block;
   padding: 3px 10px;
