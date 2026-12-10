@@ -1579,11 +1579,6 @@ def update_distribution_record():
 def donor_beneficiary_management_page():
     return render_template("donor-beneficiary-management.html")
 
-@app.route("/fundraising-campaign")
-@role_required("Admin")
-def fundraising_campaign_page():
-    return render_template("fundraising-campaign.html")
-
 @app.route("/request-aid", methods=["GET", "POST"])
 @role_required("User")
 def request_aid_page():
