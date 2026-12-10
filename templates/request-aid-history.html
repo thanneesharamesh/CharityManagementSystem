@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Request History | Charity Management</title>
+  <script>document.documentElement.classList.add("has-sidebar-menu");</script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+  <script src="{{ url_for('static', filename='sidebar.js') }}" defer></script>
+</head>
+<body>
+  <div class="app-layout">
+    <aside class="sidebar">
+      <div class="brand">
+        <h1>Charity Management</h1>
+        <p>Centralised Non-Profit Portal</p>
+      </div>
+      <div class="nav-group-label">User Modules</div>
+      <a href="{{ url_for('request_aid_page') }}" class="nav-item active" aria-current="page">Request Aid</a>
+      <a href="{{ url_for('volunteer_registration_page') }}" class="nav-item">Volunteer Registration</a>
+      <a href="{{ url_for('donate_page') }}" class="nav-item">Donate</a>
+    </aside>
+
+    <main class="main-content">
+      <div class="module-wrapper">
+        {% include "_account_toolbar.html" %}
+        <a href="{{ url_for('request_aid_page') }}" class="btn btn-secondary btn-sm">&larr; Back to Request Aid</a>
+        <div class="page-header">
+          <h2>Request History</h2>
+          <p>View the status of your submitted aid requests.</p>
+        </div>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            {% for category, message in messages %}
+              <div class="login-messages{% if category == 'success' %} login-messages-success{% endif %}"
+                   role="{{ 'status' if category == 'success' else 'alert' }}">
+                <p>{{ message }}</p>
+              </div>
+            {% endfor %}
+          {% endif %}
+        {% endwith %}
+
+        <div class="card">
+          <div class="table-toolbar">
+            <div class="card-title" style="margin-bottom: 0;">My Submitted Requests</div>
+            <div class="table-filters" aria-label="Aid request filters">
+              <label class="sr-only" for="request-search">Search aid requests</label>
+              <input type="search" id="request-search" class="search-input"
+                     placeholder="Search request ID or assistance...">
+              <label class="sr-only" for="request-type-filter">Assistance type</label>
+              <select id="request-type-filter" class="filter-select">
+                <option value="">All assistance types</option>
+                <option>Food Pack</option>
+                <option>Medical Kit</option>
+                <option>Hygiene Kit</option>
+                <option>Cash Voucher</option>
+              </select>
+              <label class="sr-only" for="request-status-filter">Request status</label>
+              <select id="request-status-filter" class="filter-select">
+                <option value="">All statuses</option>
+                <option>Pending Review</option>
+                <option>Approved</option>
+                <option>Rejected</option>
+                <option>Cancelled</option>
+              </select>
+              <label class="sr-only" for="request-date-from">From date</label>
+              <input type="date" id="request-date-from" class="filter-date" aria-label="From date">
+              <label class="sr-only" for="request-date-to">To date</label>
+              <input type="date" id="request-date-to" class="filter-date" aria-label="To date">
+              <label class="sr-only" for="request-sort">Sort aid requests</label>
+              <select id="request-sort" class="filter-select">
+                <option value="latest">Latest</option>
+                <option value="oldest">Oldest</option>
+              </select>
+              <button type="button" id="request-reset" class="btn btn-secondary btn-sm">Reset</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Request ID</th>
+                  <th>Assistance Type</th>
+                  <th>Submitted Date</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="request-rows">
+                {% if requests_load_error %}
+                  <tr id="request-empty-state">
+                    <td colspan="5">Requests are unavailable right now. Please try again later.</td>
+                  </tr>
+                {% elif aid_requests %}
+                  {% for aid_request in aid_requests %}
+                    <tr data-request-row data-date="{{ aid_request.submitted_date.isoformat() }}">
+                      <td>REQ-{{ aid_request.request_id }}</td>
+                      <td>
+                        {{ aid_request.assistance_type }} ({{ aid_request.quantity }}
+                        {{ 'unit' if aid_request.quantity == 1 else 'units' }})<br>
+                        <small>{{ aid_request.details }}</small>
+                      </td>
+                      <td>{{ aid_request.submitted_date.isoformat() }}</td>
+                      <td>
+                        <span class="badge {% if aid_request.status == 'Pending Review' %}badge-yellow{% elif aid_request.status == 'Approved' %}badge-green{% else %}badge-red{% endif %}">
+                          {{ aid_request.status }}
+                        </span>
+                      </td>
+                      <td class="actions-cell">
+                        {% if aid_request.status == 'Pending Review' %}
+                          <a href="{{ url_for('request_aid_submit_page', edit=aid_request.request_id) }}"
+                             class="btn btn-sm btn-edit">Update</a>
+                          <form method="post" action="{{ url_for('request_aid_page') }}"
+                                class="delete-record-form"
+                                data-delete-aid-request="REQ-{{ aid_request.request_id }}">
+                            <input type="hidden" name="delete_request_id" value="{{ aid_request.request_id }}">
+                            <button type="submit" class="btn btn-sm btn-delete">Delete</button>
+                          </form>
+                        {% else %}
+                          <button type="button" class="btn btn-sm btn-disabled" disabled>
+                            {{ "Reviewed" if aid_request.status == 'Approved' else "Closed" }}
+                          </button>
+                        {% endif %}
+                      </td>
+                    </tr>
+                  {% endfor %}
+                  <tr id="request-empty-state" hidden>
+                    <td colspan="5">No aid requests match these filters.</td>
+                  </tr>
+                {% else %}
+                  <tr id="request-empty-state">
+                    <td colspan="5">You have not submitted any aid requests yet.</td>
+                  </tr>
+                {% endif %}
+              </tbody>
+            </table>
+          </div>
+          <div class="table-pagination">
+            <p id="request-pagination-summary" class="pagination-summary" aria-live="polite"></p>
+            <nav id="request-pagination" class="pagination" aria-label="Aid request pages"></nav>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+  <script>
+    const requestRows = Array.from(document.querySelectorAll("[data-request-row]"));
+    const requestPageSize = 10;
+    let requestCurrentPage = 1;
+
+    const renderAidRequests = () => {
+      const search = document.getElementById("request-search").value.trim().toLowerCase();
+      const type = document.getElementById("request-type-filter").value.toLowerCase();
+      const status = document.getElementById("request-status-filter").value.toLowerCase();
+      const dateFrom = document.getElementById("request-date-from").value;
+      const dateTo = document.getElementById("request-date-to").value;
+      const sortOrder = document.getElementById("request-sort").value;
+      const matchingRows = requestRows.filter(row => {
+        const requestId = row.cells[0].textContent.toLowerCase();
+        const assistanceType = row.cells[1].textContent.trim().toLowerCase();
+        const requestStatus = row.cells[3].textContent.trim().toLowerCase();
+        const date = row.dataset.date;
+        return (!search || requestId.includes(search) || assistanceType.includes(search))
+          && (!type || assistanceType.startsWith(type))
+          && (!status || requestStatus === status)
+          && (!dateFrom || date >= dateFrom)
+          && (!dateTo || date <= dateTo);
+      });
+
+      matchingRows.sort((first, second) => {
+        const comparison = first.dataset.date.localeCompare(second.dataset.date);
+        return sortOrder === "latest" ? -comparison : comparison;
+      });
+
+      const pageCount = Math.max(1, Math.ceil(matchingRows.length / requestPageSize));
+      requestCurrentPage = Math.min(requestCurrentPage, pageCount);
+      const firstIndex = (requestCurrentPage - 1) * requestPageSize;
+      const pageRows = matchingRows.slice(firstIndex, firstIndex + requestPageSize);
+      requestRows.forEach(row => {
+        row.hidden = !pageRows.includes(row);
+      });
+      const emptyState = document.getElementById("request-empty-state");
+      const tableBody = document.getElementById("request-rows");
+      pageRows.forEach(row => tableBody.insertBefore(row, emptyState));
+      emptyState.hidden = matchingRows.length > 0;
+
+      const summaryStart = matchingRows.length ? firstIndex + 1 : 0;
+      const summaryEnd = Math.min(firstIndex + requestPageSize, matchingRows.length);
+      document.getElementById("request-pagination-summary").textContent =
+        `Showing ${summaryStart}–${summaryEnd} of ${matchingRows.length} entries`;
+      const pagination = document.getElementById("request-pagination");
+      pagination.replaceChildren();
+      const addPageButton = (label, page, disabled, active) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = `page-btn${active ? " active" : ""}`;
+        button.textContent = label;
+        button.disabled = disabled;
+        if (active) button.setAttribute("aria-current", "page");
+        button.addEventListener("click", () => {
+          requestCurrentPage = page;
+          renderAidRequests();
+        });
+        pagination.appendChild(button);
+      };
+      addPageButton("Previous", Math.max(1, requestCurrentPage - 1), requestCurrentPage === 1, false);
+      for (let page = 1; page <= pageCount; page += 1) {
+        addPageButton(String(page), page, false, page === requestCurrentPage);
+      }
+      addPageButton("Next", Math.min(pageCount, requestCurrentPage + 1), requestCurrentPage === pageCount, false);
+    };
+
+    ["request-search", "request-type-filter", "request-status-filter",
+      "request-date-from", "request-date-to", "request-sort"].forEach(id => {
+      const control = document.getElementById(id);
+      control.addEventListener(id === "request-search" ? "input" : "change", () => {
+        requestCurrentPage = 1;
+        renderAidRequests();
+      });
+    });
+
+    document.getElementById("request-reset").addEventListener("click", () => {
+      document.getElementById("request-search").value = "";
+      document.getElementById("request-type-filter").value = "";
+      document.getElementById("request-status-filter").value = "";
+      document.getElementById("request-date-from").value = "";
+      document.getElementById("request-date-to").value = "";
+      document.getElementById("request-sort").value = "latest";
+      requestCurrentPage = 1;
+      renderAidRequests();
+    });
+
+    document.querySelectorAll("[data-delete-aid-request]").forEach(form => {
+      form.addEventListener("submit", event => {
+        if (!window.confirm(`Are you sure you want to delete aid request ${form.dataset.deleteAidRequest}?`)) {
+          event.preventDefault();
+        }
+      });
+    });
+
+    renderAidRequests();
+  </script>
+</body>
+</html>

@@ -331,6 +331,10 @@ def init_db():
             )
         """))
         conn.execute(text("""
+            ALTER TABLE assistance_history
+            DROP CONSTRAINT IF EXISTS assistance_history_record_id_fkey
+        """))
+        conn.execute(text("""
             CREATE INDEX IF NOT EXISTS assistance_history_date_idx
             ON assistance_history (received_date DESC, record_id DESC)
         """))
@@ -1246,10 +1250,107 @@ def distribution_records_page():
     return render_distribution_records_page(form_values)
 
 
-@app.route("/assistance-distribution/assistance-records")
+@app.route("/assistance-distribution/assistance-records", methods=["GET", "POST"])
 @role_required("Admin")
 def assistance_records_page():
+    if request.method == "POST":
+        assistance_type = request.form.get("assistance_type", "").strip()
+        quantity_value = request.form.get("quantity", "").strip()
+        received_date_value = request.form.get("received_date", "").strip()
+
+        try:
+            quantity = int(quantity_value)
+        except ValueError:
+            quantity = None
+        try:
+            received_date = date.fromisoformat(received_date_value)
+        except ValueError:
+            received_date = None
+
+        if assistance_type not in ASSISTANCE_TYPES:
+            error = "Select a valid assistance type."
+        elif quantity is None or quantity < 1 or quantity > 2147483647:
+            error = "Quantity must be a whole number greater than zero."
+        elif received_date is None:
+            error = "Enter a valid received date."
+        else:
+            error = None
+
+        if error:
+            flash(error, "error")
+            return redirect(url_for("assistance_records_page"))
+
+        assistance_name = ASSISTANCE_TYPES[assistance_type]
+        saved_record_id = None
+        try:
+            with engine.begin() as conn:
+                inventory_row = conn.execute(
+                    text("""
+                        SELECT remaining_quantity
+                        FROM assistance_inventory
+                        WHERE assistance_type = :assistance_type
+                        FOR UPDATE
+                    """),
+                    {"assistance_type": assistance_name},
+                ).mappings().first()
+
+                if inventory_row is None:
+                    error = "Inventory is unavailable for this assistance type. Please try again."
+                elif quantity > 2147483647 - inventory_row["remaining_quantity"]:
+                    error = "The received quantity would exceed the supported inventory limit."
+                else:
+                    conn.execute(
+                        text("LOCK TABLE assistance_history IN EXCLUSIVE MODE")
+                    )
+                    next_id = conn.execute(
+                        text("""
+                            SELECT COALESCE(
+                                MAX(CAST(SUBSTRING(record_id FROM 5) AS BIGINT)),
+                                0
+                            ) + 1
+                            FROM assistance_history
+                            WHERE record_id ~ '^RCV-[0-9]+$'
+                        """)
+                    ).scalar_one()
+                    conn.execute(
+                        text("""
+                            UPDATE assistance_inventory
+                            SET remaining_quantity = remaining_quantity + :quantity
+                            WHERE assistance_type = :assistance_type
+                        """),
+                        {
+                            "assistance_type": assistance_name,
+                            "quantity": quantity,
+                        },
+                    )
+                    saved_record_id = f"RCV-{next_id:03d}"
+                    conn.execute(
+                        text("""
+                            INSERT INTO assistance_history
+                                (record_id, assistance_type, quantity, received_date)
+                            VALUES
+                                (:record_id, :assistance_type, :quantity, :received_date)
+                        """),
+                        {
+                            "record_id": saved_record_id,
+                            "assistance_type": assistance_name,
+                            "quantity": quantity,
+                            "received_date": received_date,
+                        },
+                    )
+        except SQLAlchemyError:
+            app.logger.exception("Could not save received assistance record.")
+            flash("The received assistance record could not be saved. Please try again.", "error")
+            return redirect(url_for("assistance_records_page"))
+
+        if error:
+            flash(error, "error")
+        else:
+            flash(f"Received assistance record {saved_record_id} saved.", "success")
+        return redirect(url_for("assistance_records_page"))
+
     records_load_error = False
+    remaining_stock = {}
     try:
         with engine.connect() as conn:
             assistance_history = [
@@ -1262,6 +1363,15 @@ def assistance_records_page():
                     """)
                 ).mappings().all()
             ]
+            remaining_stock = {
+                row["assistance_type"]: row["remaining_quantity"]
+                for row in conn.execute(
+                    text("""
+                        SELECT assistance_type, remaining_quantity
+                        FROM assistance_inventory
+                    """)
+                ).mappings().all()
+            }
     except SQLAlchemyError:
         app.logger.exception("Could not load assistance history.")
         flash("Assistance history could not be loaded. Please try again.", "error")
@@ -1271,6 +1381,8 @@ def assistance_records_page():
     return render_template(
         "assistance-records.html",
         assistance_history=assistance_history,
+        remaining_stock=remaining_stock,
+        assistance_types=ASSISTANCE_TYPES,
         records_load_error=records_load_error,
     )
 
@@ -1554,6 +1666,13 @@ def delete_distribution_record():
                             "quantity": existing_record["quantity"],
                             "assistance_type": existing_record["assistance_type"],
                         },
+                    )
+                    conn.execute(
+                        text("""
+                            DELETE FROM assistance_history
+                            WHERE record_id = :record_id
+                        """),
+                        {"record_id": record_id},
                     )
                     deleted_record_id = conn.execute(
                         text("""
@@ -2020,7 +2139,7 @@ def request_aid_page():
                     raise ValueError
             except ValueError:
                 flash("Select a valid aid request to delete.", "error")
-                return redirect(url_for("request_aid_page"))
+                return redirect(url_for("request_aid_history_page"))
 
             try:
                 with engine.begin() as conn:
@@ -2044,7 +2163,7 @@ def request_aid_page():
                     session.get("user_id"),
                 )
                 flash("The aid request could not be deleted. Please try again.", "error")
-                return redirect(url_for("request_aid_page"))
+                return redirect(url_for("request_aid_history_page"))
 
             if deleted_request:
                 flash(
@@ -2053,7 +2172,7 @@ def request_aid_page():
                 )
             else:
                 flash("Only your pending aid requests can be deleted.", "error")
-            return redirect(url_for("request_aid_page"))
+            return redirect(url_for("request_aid_history_page"))
 
         request_id_value = request.form.get("request_id", "").strip()
         request_id = None
@@ -2064,7 +2183,7 @@ def request_aid_page():
                     raise ValueError
             except ValueError:
                 flash("Select a valid aid request to update.", "error")
-                return redirect(url_for("request_aid_page"))
+                return redirect(url_for("request_aid_submit_page"))
 
         assistance_type = request.form.get("request_type", "").strip()
         quantity_value = request.form.get("quantity", "").strip()
@@ -2072,17 +2191,17 @@ def request_aid_page():
 
         if assistance_type not in ASSISTANCE_TYPES:
             flash("Choose a valid assistance type.", "error")
-            return redirect(url_for("request_aid_page"))
+            return redirect(url_for("request_aid_submit_page"))
         try:
             quantity = int(quantity_value)
         except ValueError:
             quantity = None
         if quantity is None or quantity < 1 or quantity > 2147483647:
             flash("Enter a whole-number quantity greater than zero.", "error")
-            return redirect(url_for("request_aid_page"))
+            return redirect(url_for("request_aid_submit_page"))
         if not details or len(details) > 2000:
             flash("Enter assistance details of 1 to 2,000 characters.", "error")
-            return redirect(url_for("request_aid_page"))
+            return redirect(url_for("request_aid_submit_page"))
 
         try:
             with engine.begin() as conn:
@@ -2129,14 +2248,14 @@ def request_aid_page():
                 session.get("user_id"),
             )
             flash("The aid request could not be saved. Please try again.", "error")
-            return redirect(url_for("request_aid_page"))
+            return redirect(url_for("request_aid_submit_page"))
 
         if not saved_request:
             if request_id is not None:
                 flash("Only your pending aid requests can be updated.", "error")
             else:
                 flash("Your active account profile could not be found.", "error")
-            return redirect(url_for("request_aid_page"))
+            return redirect(url_for("request_aid_submit_page"))
 
         if request_id is not None:
             flash(f"Aid request REQ-{saved_request['request_id']} updated.", "success")
@@ -2145,33 +2264,23 @@ def request_aid_page():
                 f"Aid request REQ-{saved_request['request_id']} submitted successfully.",
                 "success",
             )
-        return redirect(url_for("request_aid_page"))
+        return redirect(url_for("request_aid_history_page"))
 
-    editing_request = None
+    if not is_admin:
+        return render_template("request-aid-hub.html")
+
     try:
         with engine.connect() as conn:
-            if is_admin:
-                aid_requests = conn.execute(
-                    text("""
-                        SELECT r.request_id, r.assistance_type, r.quantity, r.details,
-                               r.submitted_date, r.status,
-                               COALESCE(u.full_name, 'Unknown user') AS requester_name
-                        FROM aid_requests r
-                        LEFT JOIN users u ON u.auth_user_id = r.auth_user_id
-                        ORDER BY r.submitted_date DESC, r.request_id DESC
-                    """)
-                ).mappings().all()
-            else:
-                aid_requests = conn.execute(
-                    text("""
-                        SELECT request_id, assistance_type, quantity, details,
-                               submitted_date, status
-                        FROM aid_requests
-                        WHERE auth_user_id = :auth_user_id
-                        ORDER BY submitted_date DESC, request_id DESC
-                    """),
-                    {"auth_user_id": UUID(session["user_id"])},
-                ).mappings().all()
+            aid_requests = conn.execute(
+                text("""
+                    SELECT r.request_id, r.assistance_type, r.quantity, r.details,
+                           r.submitted_date, r.status,
+                           COALESCE(u.full_name, 'Unknown user') AS requester_name
+                    FROM aid_requests r
+                    LEFT JOIN users u ON u.auth_user_id = r.auth_user_id
+                    ORDER BY r.submitted_date DESC, r.request_id DESC
+                """)
+            ).mappings().all()
     except SQLAlchemyError:
         app.logger.exception(
             "Could not load aid requests for authenticated user %s.",
@@ -2180,7 +2289,20 @@ def request_aid_page():
         flash("Aid requests could not be loaded. Please try again.", "error")
         aid_requests = []
 
-    edit_request_id_value = request.args.get("edit", "").strip() if not is_admin else ""
+    return render_template(
+        "request-aid.html",
+        aid_requests=aid_requests,
+        assistance_types=ASSISTANCE_TYPES,
+        editing_request=None,
+        is_admin=True,
+    )
+
+
+@app.route("/request-aid/submit")
+@role_required("User")
+def request_aid_submit_page():
+    editing_request = None
+    edit_request_id_value = request.args.get("edit", "").strip()
     if edit_request_id_value:
         try:
             edit_request_id = int(edit_request_id_value)
@@ -2188,28 +2310,74 @@ def request_aid_page():
                 raise ValueError
         except ValueError:
             flash("Select a valid aid request to update.", "error")
-            return redirect(url_for("request_aid_page"))
+            return redirect(url_for("request_aid_history_page"))
 
-        editing_request = next(
-            (
-                aid_request
-                for aid_request in aid_requests
-                if aid_request["request_id"] == edit_request_id
-                and aid_request["status"] == "Pending Review"
-            ),
-            None,
-        )
+        try:
+            with engine.connect() as conn:
+                editing_request = conn.execute(
+                    text("""
+                        SELECT request_id, assistance_type, quantity, details, status
+                        FROM aid_requests
+                        WHERE request_id = :request_id
+                          AND auth_user_id = :auth_user_id
+                          AND status = 'Pending Review'
+                    """),
+                    {
+                        "request_id": edit_request_id,
+                        "auth_user_id": UUID(session["user_id"]),
+                    },
+                ).mappings().first()
+        except SQLAlchemyError:
+            app.logger.exception(
+                "Could not load aid request %s for authenticated user %s.",
+                edit_request_id,
+                session.get("user_id"),
+            )
+            flash("The aid request could not be loaded. Please try again.", "error")
+            return redirect(url_for("request_aid_history_page"))
+
         if editing_request is None:
             flash("Only your pending aid requests can be updated.", "error")
-            return redirect(url_for("request_aid_page"))
+            return redirect(url_for("request_aid_history_page"))
 
     return render_template(
-        "request-aid.html",
-        aid_requests=aid_requests,
+        "request-aid-submit.html",
         assistance_types=ASSISTANCE_TYPES,
         editing_request=editing_request,
-        is_admin=is_admin,
     )
+
+
+@app.route("/request-aid/history")
+@role_required("User")
+def request_aid_history_page():
+    requests_load_error = False
+    try:
+        with engine.connect() as conn:
+            aid_requests = conn.execute(
+                text("""
+                    SELECT request_id, assistance_type, quantity, details,
+                           submitted_date, status
+                    FROM aid_requests
+                    WHERE auth_user_id = :auth_user_id
+                    ORDER BY submitted_date DESC, request_id DESC
+                """),
+                {"auth_user_id": UUID(session["user_id"])},
+            ).mappings().all()
+    except SQLAlchemyError:
+        app.logger.exception(
+            "Could not load aid requests for authenticated user %s.",
+            session.get("user_id"),
+        )
+        flash("Your aid requests could not be loaded. Please try again.", "error")
+        aid_requests = []
+        requests_load_error = True
+
+    return render_template(
+        "request-aid-history.html",
+        aid_requests=aid_requests,
+        requests_load_error=requests_load_error,
+    )
+
 
 def module_id(value):
     if not value.isdecimal() or len(value) > 10 or not 0 < int(value) <= 2147483647:

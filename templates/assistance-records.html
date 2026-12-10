@@ -42,6 +42,59 @@
           {% endif %}
         {% endwith %}
 
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-label">Food Packs Remaining</div>
+            <div class="stat-value">{{ remaining_stock.get('Food Pack', 'Unavailable') }}</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Medical Kits Remaining</div>
+            <div class="stat-value">{{ remaining_stock.get('Medical Kit', 'Unavailable') }}</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Hygiene Kits Remaining</div>
+            <div class="stat-value">{{ remaining_stock.get('Hygiene Kit', 'Unavailable') }}</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Cash Vouchers Remaining</div>
+            <div class="stat-value">{{ remaining_stock.get('Cash Voucher', 'Unavailable') }}</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Record Received Assistance</div>
+          <p>Saving a receipt adds its quantity to the remaining inventory.</p>
+          <form method="post" action="{{ url_for('assistance_records_page') }}">
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="received-assistance-type">Assistance Type</label>
+                <select id="received-assistance-type" name="assistance_type" required
+                        {% if records_load_error %}disabled{% endif %}>
+                  <option value="">-- Select Assistance Type --</option>
+                  {% for type_id, type_name in assistance_types.items() %}
+                    <option value="{{ type_id }}">{{ type_name }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="received-assistance-quantity">Quantity</label>
+                <input type="number" id="received-assistance-quantity" name="quantity"
+                       min="1" max="2147483647" step="1" required
+                       {% if records_load_error %}disabled{% endif %}>
+              </div>
+              <div class="form-group">
+                <label for="received-assistance-date">Received Date</label>
+                <input type="date" id="received-assistance-date" name="received_date" required
+                       {% if records_load_error %}disabled{% endif %}>
+              </div>
+            </div>
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary"
+                      {% if records_load_error %}disabled{% endif %}>Save Received Assistance</button>
+            </div>
+          </form>
+        </div>
+
         <div class="card">
           <div class="table-toolbar">
             <div class="card-title" style="margin-bottom: 0;">Assistance History</div>
