@@ -4,7 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Charity Management System</title>
+  <script>document.documentElement.classList.add("has-sidebar-menu");</script>
   <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+  <script src="{{ url_for('static', filename='sidebar.js') }}" defer></script>
 </head>
 <body>
   <div class="app-layout">
@@ -28,27 +30,56 @@
             <p>Submit a new charity assistance request and track or manage your submitted requests.</p>
           </div>
 
+          {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                  <div class="login-messages{% if category == 'success' %} login-messages-success{% endif %}"
+                       role="{{ 'status' if category == 'success' else 'alert' }}">
+                  <p>{{ message }}</p>
+                  </div>
+                {% endfor %}
+            {% endif %}
+          {% endwith %}
+
           <div class="card">
-            <div class="card-title">Submit New Aid Request</div>
-            <form>
+            <div class="card-title">
+              {{ "Update Aid Request" if editing_request else "Submit New Aid Request" }}
+            </div>
+            <form method="post" action="{{ url_for('request_aid_page') }}">
+              {% if editing_request %}
+                <input type="hidden" name="request_id" value="{{ editing_request.request_id }}">
+              {% endif %}
               <div class="form-grid">
                 <div class="form-group">
                   <label for="request-type">Required Assistance Type</label>
-                  <select id="request-type" required>
+                  <select id="request-type" name="request_type" required>
                     <option value="">-- Select Assistance --</option>
-                    <option value="food">Food Pack</option>
-                    <option value="medical">Medical Kit</option>
-                    <option value="hygiene">Hygiene Kit</option>
-                    <option value="voucher">Cash Voucher</option>
+                    {% for type_id, type_name in assistance_types.items() %}
+                      <option value="{{ type_id }}"
+                        {% if editing_request and editing_request.assistance_type == type_name %}selected{% endif %}>
+                        {{ type_name }}
+                      </option>
+                    {% endfor %}
                   </select>
+                </div>
+                <div class="form-group">
+                  <label for="request-quantity">Required Quantity</label>
+                  <input type="number" id="request-quantity" name="quantity" min="1" max="2147483647" step="1"
+                         value="{{ editing_request.quantity if editing_request else '' }}" required>
                 </div>
                 <div class="form-group full-width">
                   <label for="request-details">Assistance Details &amp; Reason</label>
-                  <textarea id="request-details" rows="3" placeholder="Describe your household needs and required quantity..." required></textarea>
+                  <textarea id="request-details" name="request_details" rows="3" maxlength="2000"
+                            placeholder="Describe your household needs and required quantity..." required>{{ editing_request.details if editing_request else '' }}</textarea>
                 </div>
               </div>
               <div class="form-actions">
-                <button type="submit" class="btn btn-primary">Submit Request</button>
+                <button type="submit" class="btn btn-primary">
+                  {{ "Save Changes" if editing_request else "Submit Request" }}
+                </button>
+                {% if editing_request %}
+                  <a href="{{ url_for('request_aid_page') }}" class="btn btn-secondary">Cancel</a>
+                {% endif %}
               </div>
             </form>
           </div>
@@ -72,6 +103,8 @@
                   <option value="">All statuses</option>
                   <option>Pending Review</option>
                   <option>Approved</option>
+                  <option>Rejected</option>
+                  <option>Cancelled</option>
                 </select>
                 <label class="sr-only" for="request-date-from">From date</label>
                 <input type="date" id="request-date-from" class="filter-date" aria-label="From date">
@@ -97,25 +130,38 @@
                   </tr>
                 </thead>
                 <tbody id="request-rows">
-                  <tr data-request-row data-date="2026-11-23">
-                    <td>REQ-204</td>
-                    <td>Food Pack (2 units)</td>
-                    <td>2026-11-23</td>
-                    <td><span class="badge badge-yellow">Pending Review</span></td>
-                    <td class="actions-cell">
-                      <button type="button" class="btn btn-sm btn-edit">Update</button>
-                      <button type="button" class="btn btn-sm btn-delete">Cancel</button>
-                    </td>
-                  </tr>
-                  <tr data-request-row data-date="2026-11-10">
-                    <td>REQ-198</td>
-                    <td>Hygiene Kit (1 unit)</td>
-                    <td>2026-11-10</td>
-                    <td><span class="badge badge-green">Approved</span></td>
-                    <td class="actions-cell">
-                      <button type="button" class="btn btn-sm btn-disabled" disabled>Reviewed</button>
-                    </td>
-                  </tr>
+                  {% for aid_request in aid_requests %}
+                    <tr data-request-row data-date="{{ aid_request.submitted_date.isoformat() }}">
+                      <td>REQ-{{ aid_request.request_id }}</td>
+                      <td>
+                        {{ aid_request.assistance_type }} ({{ aid_request.quantity }}
+                        {{ 'unit' if aid_request.quantity == 1 else 'units' }})<br>
+                        <small>{{ aid_request.details }}</small>
+                      </td>
+                      <td>{{ aid_request.submitted_date.isoformat() }}</td>
+                      <td>
+                        <span class="badge {% if aid_request.status == 'Pending Review' %}badge-yellow{% elif aid_request.status == 'Approved' %}badge-green{% else %}badge-red{% endif %}">
+                          {{ aid_request.status }}
+                        </span>
+                      </td>
+                      <td class="actions-cell">
+                        {% if aid_request.status == 'Pending Review' %}
+                          <a href="{{ url_for('request_aid_page', edit=aid_request.request_id) }}"
+                             class="btn btn-sm btn-edit">Update</a>
+                          <form method="post" action="{{ url_for('request_aid_page') }}"
+                                class="delete-record-form"
+                                data-delete-aid-request="REQ-{{ aid_request.request_id }}">
+                            <input type="hidden" name="delete_request_id" value="{{ aid_request.request_id }}">
+                            <button type="submit" class="btn btn-sm btn-delete">Delete</button>
+                          </form>
+                        {% else %}
+                          <button type="button" class="btn btn-sm btn-disabled" disabled>
+                            {{ "Reviewed" if aid_request.status == 'Approved' else "Closed" }}
+                          </button>
+                        {% endif %}
+                      </td>
+                    </tr>
+                  {% endfor %}
                   <tr id="request-empty-state" hidden>
                     <td colspan="5">No aid requests match these filters.</td>
                   </tr>
@@ -221,6 +267,15 @@
       document.getElementById("request-sort").value = "latest";
       requestCurrentPage = 1;
       renderAidRequests();
+    });
+
+    document.querySelectorAll("[data-delete-aid-request]").forEach(form => {
+      form.addEventListener("submit", event => {
+        const requestId = form.dataset.deleteAidRequest;
+        if (!window.confirm(`Are you sure you want to delete aid request ${requestId}?`)) {
+          event.preventDefault();
+        }
+      });
     });
 
     renderAidRequests();
