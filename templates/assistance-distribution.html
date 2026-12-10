@@ -42,31 +42,33 @@
         <div class="stats-grid">
           <div class="stat-card">
             <div class="stat-label">Food Packs Remaining</div>
-            <div class="stat-value">145</div>
+            <div class="stat-value">{{ remaining_stock.get('Food Pack', 'Unavailable') }}</div>
           </div>
           <div class="stat-card">
             <div class="stat-label">Medical Kits Remaining</div>
-            <div class="stat-value">62</div>
+            <div class="stat-value">{{ remaining_stock.get('Medical Kit', 'Unavailable') }}</div>
           </div>
           <div class="stat-card">
             <div class="stat-label">Hygiene Kits Remaining</div>
-            <div class="stat-value">98</div>
+            <div class="stat-value">{{ remaining_stock.get('Hygiene Kit', 'Unavailable') }}</div>
           </div>
           <div class="stat-card">
             <div class="stat-label">Cash Vouchers Remaining</div>
-            <div class="stat-value">30</div>
+            <div class="stat-value">{{ remaining_stock.get('Cash Voucher', 'Unavailable') }}</div>
           </div>
         </div>
 
         <div class="card">
-          <div class="card-title">Create Distribution Record</div>
-          <form method="post" action="{{ url_for('create_distribution_record') }}">
+          <div id="distribution-form-title" class="card-title">Create Distribution Record</div>
+          <form id="distribution-form" method="post" action="{{ url_for('create_distribution_record') }}"
+                data-update-action="{{ url_for('update_distribution_record') }}">
+            <input type="hidden" id="distribution-record-id" name="record_id">
             <div class="form-grid">
               <div class="form-group">
-                <label for="distribution-beneficiary">Beneficiary Name / ID</label>
+                <label for="distribution-beneficiary">Beneficiary Name</label>
                 <input type="text" id="distribution-beneficiary" name="beneficiary" maxlength="120"
                        value="{{ form_values.get('beneficiary', '') }}"
-                       placeholder="e.g., Ahmad bin Ali (BEN-102)" required
+                       placeholder="e.g., Ahmad bin Ali" required
                        {% if records_load_error %}disabled{% endif %}>
               </div>
               <div class="form-group">
@@ -102,7 +104,7 @@
               </div>
             </div>
             <div class="form-actions">
-              <button type="submit" class="btn btn-primary"
+              <button type="submit" id="distribution-submit-button" class="btn btn-primary"
                       {% if records_load_error %}disabled{% endif %}>Create Record</button>
               <button type="reset" class="btn btn-secondary">Clear Form</button>
             </div>
@@ -163,14 +165,18 @@
                       <td>{{ record.distribution_date.isoformat() }}</td>
                       <td>{{ record.notes or 'No notes' }}</td>
                       <td class="actions-cell">
-                        <button type="button" class="btn btn-sm btn-edit">View</button>
                         <button type="button" class="btn btn-sm btn-edit"
                                 data-update-record="{{ record.record_id }}"
+                                data-beneficiary="{{ record.beneficiary or '' }}"
                                 data-assistance-type="{{ record.assistance_type }}"
                                 data-quantity="{{ record.quantity }}"
                                 data-date="{{ record.distribution_date.isoformat() }}"
-                                data-notes="{{ record.notes }}">Update</button>
-                        <button type="button" class="btn btn-sm btn-delete">Delete</button>
+                                data-notes="{{ record.notes or '' }}">Update</button>
+                        <form method="post" action="{{ url_for('delete_distribution_record') }}"
+                              class="delete-record-form" data-delete-record="{{ record.record_id }}">
+                          <input type="hidden" name="record_id" value="{{ record.record_id }}">
+                          <button type="submit" class="btn btn-sm btn-delete">Delete</button>
+                        </form>
                       </td>
                     </tr>
                   {% endfor %}
@@ -196,50 +202,47 @@
             <h2 id="my-distributions-heading">My Charity Assistance Records</h2>
             <p>View all charity assistance distributions you have received.</p>
           </div>
-          <div class="card" id="update-assistance-card">
-          <div class="card-title">Update Assistance Record</div>
-          <form id="update-assistance-form" method="post" action="{{ url_for('update_distribution_record') }}">
-            <input type="hidden" id="update-record-id" name="record_id">
-            <div class="form-grid">
-              <div class="form-group">
-                <label for="update-type">Assistance Type</label>
-                <select id="update-type" name="assistance_type" required
-                        {% if records_load_error %}disabled{% endif %}>
-                  <option value="">-- Select Assistance Type --</option>
-                  {% for value, label in assistance_types.items() %}
-                    <option value="{{ label }}">{{ label }}</option>
-                  {% endfor %}
-                </select>
+          <div class="card">
+            <div class="card-title">Update Assistance Record</div>
+            <form id="update-assistance-form" method="post"
+                  action="{{ url_for('update_distribution_record') }}">
+              <input type="hidden" id="update-assistance-record-id" name="record_id">
+              <input type="hidden" id="update-assistance-notes" name="notes">
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="update-assistance-type">Assistance Type</label>
+                  <select id="update-assistance-type" name="assistance_type" required
+                          {% if records_load_error %}disabled{% endif %}>
+                    <option value="">-- Select Assistance Type --</option>
+                    {% for value, label in assistance_types.items() %}
+                      <option value="{{ value }}">{{ label }}</option>
+                    {% endfor %}
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="update-assistance-quantity">Quantity</label>
+                  <input type="number" id="update-assistance-quantity" name="quantity"
+                         min="1" max="2147483647" placeholder="e.g., 2" required
+                         {% if records_load_error %}disabled{% endif %}>
+                </div>
+                <div class="form-group">
+                  <label for="update-assistance-date">Received Date</label>
+                  <input type="date" id="update-assistance-date" name="distribution_date"
+                         required {% if records_load_error %}disabled{% endif %}>
+                </div>
               </div>
-              <div class="form-group">
-                <label for="update-quantity">Quantity</label>
-                <input type="number" id="update-quantity" name="quantity" min="1"
-                       max="2147483647" placeholder="e.g., 2" required
-                       {% if records_load_error %}disabled{% endif %}>
+              <div class="form-actions">
+                <button type="submit" id="update-assistance-submit" class="btn btn-primary"
+                        disabled>
+                  Update Record
+                </button>
+                <button type="reset" class="btn btn-secondary">Clear Form</button>
               </div>
-              <div class="form-group">
-                <label for="update-date">Distribution Date</label>
-                <input type="date" id="update-date" name="distribution_date" required
-                       {% if records_load_error %}disabled{% endif %}>
-              </div>
-              <div class="form-group full-width">
-                <label for="update-notes">Distribution Details / Notes</label>
-                <textarea id="update-notes" name="notes" rows="2" maxlength="2000"
-                          placeholder="Optional remarks or delivery location..."
-                          {% if records_load_error %}disabled{% endif %}></textarea>
-              </div>
-            </div>
-            <div class="form-actions">
-              <button type="submit" class="btn btn-primary"
-                      disabled>Update Record</button>
-              <button type="reset" class="btn btn-secondary">Clear Form</button>
-            </div>
-          </form>
-        </div>
-
+            </form>
+          </div>
           <div class="card">
             <div class="table-toolbar">
-              <div class="card-title" style="margin-bottom: 0;">Assistance History</div>
+              <div id="assistance-history" class="card-title" style="margin-bottom: 0;">Assistance History</div>
               <div class="table-filters" aria-label="Assistance history filters">
                 <label class="sr-only" for="assistance-search">Search assistance records</label>
                 <input type="search" id="assistance-search" class="search-input" placeholder="Search assistance records...">
@@ -275,7 +278,7 @@
                     <th>Record ID</th>
                     <th>Assistance Type</th>
                     <th>Quantity Received</th>
-                    <th>Distribution Date</th>
+                    <th>Received Date</th>
                     <th>Status</th>
                   </tr>
                 </thead>
@@ -438,26 +441,68 @@
       paginationId: "assistance-pagination",
     });
 
-    const updateForm = document.getElementById("update-assistance-form");
-    const updateRecordId = document.getElementById("update-record-id");
-    const updateButton = updateForm.querySelector('button[type="submit"]');
+    const distributionForm = document.getElementById("distribution-form");
+    const distributionRecordId = document.getElementById("distribution-record-id");
+    const distributionSubmitButton = document.getElementById("distribution-submit-button");
+    const distributionFormTitle = document.getElementById("distribution-form-title");
+    const createAction = distributionForm.action;
+    const beneficiaryInput = document.getElementById("distribution-beneficiary");
+    const updateAssistanceForm = document.getElementById("update-assistance-form");
+    const updateAssistanceSubmit = document.getElementById("update-assistance-submit");
 
-    updateForm.addEventListener("reset", () => {
-      updateButton.disabled = true;
+    beneficiaryInput.addEventListener("input", () => {
+      beneficiaryInput.value = beneficiaryInput.value.replace(/[^\p{L} ]/gu, "");
+    });
+
+    distributionForm.addEventListener("reset", () => {
+      distributionRecordId.value = "";
+      distributionForm.action = createAction;
+      distributionSubmitButton.textContent = "Create Record";
+      distributionFormTitle.textContent = "Create Distribution Record";
+    });
+    updateAssistanceForm.addEventListener("reset", () => {
+      document.getElementById("update-assistance-record-id").value = "";
+      document.getElementById("update-assistance-notes").value = "";
+      updateAssistanceSubmit.disabled = true;
     });
     document.querySelectorAll("[data-update-record]").forEach(button => {
       button.addEventListener("click", () => {
-        updateRecordId.value = button.dataset.updateRecord;
-        document.getElementById("update-type").value = button.dataset.assistanceType;
-        document.getElementById("update-quantity").value = button.dataset.quantity;
-        document.getElementById("update-date").value = button.dataset.date;
-        document.getElementById("update-notes").value = button.dataset.notes;
-        updateButton.disabled = false;
-        updateForm.scrollIntoView({
+        distributionRecordId.value = button.dataset.updateRecord;
+        document.getElementById("distribution-beneficiary").value = button.dataset.beneficiary;
+        const assistanceType = document.getElementById("distribution-type");
+        const matchingOption = Array.from(assistanceType.options).find(option =>
+          option.textContent.trim() === button.dataset.assistanceType
+        );
+        assistanceType.value = matchingOption ? matchingOption.value : "";
+        document.getElementById("distribution-quantity").value = button.dataset.quantity;
+        document.getElementById("distribution-date").value = button.dataset.date;
+        document.getElementById("distribution-notes").value = button.dataset.notes;
+        document.getElementById("update-assistance-record-id").value = button.dataset.updateRecord;
+        const updateAssistanceType = document.getElementById("update-assistance-type");
+        const matchingUpdateOption = Array.from(updateAssistanceType.options).find(option =>
+          option.textContent.trim() === button.dataset.assistanceType
+        );
+        updateAssistanceType.value = matchingUpdateOption ? matchingUpdateOption.value : "";
+        document.getElementById("update-assistance-quantity").value = button.dataset.quantity;
+        document.getElementById("update-assistance-date").value = button.dataset.date;
+        document.getElementById("update-assistance-notes").value = button.dataset.notes;
+        updateAssistanceSubmit.disabled = false;
+        distributionForm.action = distributionForm.dataset.updateAction;
+        distributionSubmitButton.textContent = "Update Record";
+        distributionFormTitle.textContent = "Update Distribution Record";
+        distributionForm.scrollIntoView({
           behavior: "smooth",
           block: "start",
         });
-        document.getElementById("update-type").focus();
+        document.getElementById("distribution-beneficiary").focus();
+      });
+    });
+    document.querySelectorAll("[data-delete-record]").forEach(form => {
+      form.addEventListener("submit", event => {
+        const recordId = form.dataset.deleteRecord;
+        if (!window.confirm(`Are you sure you want to delete distribution record ${recordId}?`)) {
+          event.preventDefault();
+        }
       });
     });
   </script>

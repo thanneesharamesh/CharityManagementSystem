@@ -51,11 +51,16 @@ SECRET_KEY=your-flask-secret-key
 
 Use the Supabase project's publishable (or legacy anon) key, never its
 `service_role` key. Install dependencies with `pip install -r requirements.txt`.
-Running `python app.py` initializes the profile and distribution-record tables,
-seeds the sample distribution rows, and removes the legacy local password-hash
-column. New distribution records are saved through `DATABASE_URL` and loaded
-from PostgreSQL when the management page opens. Existing profile data is
-retained. Existing users must create a Supabase Auth account with the same
+Running `python app.py` initializes the profile, aid-request, distribution-record,
+and assistance-inventory tables, seeds the sample distribution rows and initial
+remaining stock, and removes the legacy local password-hash column. Distribution
+records and inventory changes are saved through `DATABASE_URL`; remaining stock
+is loaded from PostgreSQL when the management page opens. Creating a distribution
+decrements its assistance type's stock, and editing one adjusts both the old and
+new assistance types in the same transaction. Aid requests are saved in PostgreSQL
+with their requested quantity and are visible only to the signed-in user who
+submitted them. Existing profile data is retained.
+Existing users must create a Supabase Auth account with the same
 email; when email confirmation is enabled, their profile is linked after they
 confirm and sign in.
 
