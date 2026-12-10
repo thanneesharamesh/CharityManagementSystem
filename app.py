@@ -332,6 +332,28 @@ def init_db():
             ],
         )
         conn.execute(text("""
+            CREATE TABLE IF NOT EXISTS assistance_history (
+                record_id VARCHAR(20) PRIMARY KEY
+                    REFERENCES distribution_records (record_id) ON DELETE CASCADE,
+                assistance_type VARCHAR(50) NOT NULL
+                    CHECK (assistance_type IN ('Food Pack', 'Medical Kit', 'Hygiene Kit', 'Cash Voucher')),
+                quantity INTEGER NOT NULL CHECK (quantity > 0),
+                received_date DATE NOT NULL,
+                status VARCHAR(20) NOT NULL DEFAULT 'Received'
+            )
+        """))
+        conn.execute(text("""
+            CREATE INDEX IF NOT EXISTS assistance_history_date_idx
+            ON assistance_history (received_date DESC, record_id DESC)
+        """))
+        conn.execute(text("""
+            INSERT INTO assistance_history
+                (record_id, assistance_type, quantity, received_date)
+            SELECT record_id, assistance_type, quantity, distribution_date
+            FROM distribution_records
+            ON CONFLICT (record_id) DO NOTHING
+        """))
+        conn.execute(text("""
             CREATE TABLE IF NOT EXISTS assistance_inventory (
                 assistance_type VARCHAR(50) PRIMARY KEY,
                 remaining_quantity INTEGER NOT NULL CHECK (remaining_quantity >= 0)
@@ -1184,7 +1206,95 @@ def donate_history_page():
 @app.route("/assistance-distribution")
 @role_required("Admin")
 def assistance_distribution_page():
-    return render_distribution_records_page()
+    return render_template("assistance-distribution.html")
+
+
+@app.route("/assistance-distribution/distribution-records")
+@role_required("Admin")
+def distribution_records_page():
+    aid_request_id_value = request.args.get("aid_request_id", "").strip()
+    if not aid_request_id_value:
+        return render_distribution_records_page()
+
+    try:
+        aid_request_id = int(aid_request_id_value)
+        if aid_request_id < 1 or aid_request_id > 9223372036854775807:
+            raise ValueError
+    except ValueError:
+        flash("Select a valid aid request to fulfill.", "error")
+        return redirect(url_for("request_aid_page"))
+
+    try:
+        with engine.connect() as conn:
+            aid_request = conn.execute(
+                text("""
+                    SELECT r.request_id, r.assistance_type, r.quantity, r.details,
+                           u.full_name AS requester_name
+                    FROM aid_requests r
+                    LEFT JOIN users u ON u.auth_user_id = r.auth_user_id
+                    WHERE r.request_id = :request_id
+                      AND r.status = 'Pending Review'
+                """),
+                {"request_id": aid_request_id},
+            ).mappings().first()
+    except SQLAlchemyError:
+        app.logger.exception("Could not load aid request %s for fulfillment.", aid_request_id)
+        flash("The aid request could not be loaded. Please try again.", "error")
+        return redirect(url_for("request_aid_page"))
+
+    if not aid_request:
+        flash("Only pending aid requests can be fulfilled.", "error")
+        return redirect(url_for("request_aid_page"))
+
+    assistance_type_id = next(
+        (
+            type_id
+            for type_id, type_name in ASSISTANCE_TYPES.items()
+            if type_name == aid_request["assistance_type"]
+        ),
+        "",
+    )
+    form_values = {
+        "aid_request_id": aid_request["request_id"],
+        "beneficiary": aid_request["requester_name"] or "Unknown user",
+        "assistance_type": assistance_type_id,
+        "quantity": aid_request["quantity"],
+        "notes": aid_request["details"],
+    }
+    flash(
+        f"Complete the distribution details to approve aid request REQ-{aid_request_id}.",
+        "info",
+    )
+    return render_distribution_records_page(form_values)
+
+
+@app.route("/assistance-distribution/assistance-records")
+@role_required("Admin")
+def assistance_records_page():
+    records_load_error = False
+    try:
+        with engine.connect() as conn:
+            assistance_history = [
+                dict(record)
+                for record in conn.execute(
+                    text("""
+                        SELECT record_id, assistance_type, quantity, received_date, status
+                        FROM assistance_history
+                        ORDER BY received_date DESC, record_id DESC
+                    """)
+                ).mappings().all()
+            ]
+    except SQLAlchemyError:
+        app.logger.exception("Could not load assistance history.")
+        flash("Assistance history could not be loaded. Please try again.", "error")
+        assistance_history = []
+        records_load_error = True
+
+    return render_template(
+        "assistance-records.html",
+        assistance_history=assistance_history,
+        records_load_error=records_load_error,
+    )
 
 
 def render_distribution_records_page(form_values=None):
@@ -1219,7 +1329,7 @@ def render_distribution_records_page(form_values=None):
         records_load_error = True
 
     return render_template(
-        "assistance-distribution.html",
+        "distribution-records.html",
         distribution_records=distribution_records,
         remaining_stock=remaining_stock,
         records_load_error=records_load_error,
@@ -1231,6 +1341,17 @@ def render_distribution_records_page(form_values=None):
 @app.route("/assistance-distribution/create-record", methods=["POST"])
 @role_required("Admin")
 def create_distribution_record():
+    aid_request_id_value = request.form.get("aid_request_id", "").strip()
+    aid_request_id = None
+    aid_request_id_error = None
+    if aid_request_id_value:
+        try:
+            aid_request_id = int(aid_request_id_value)
+            if aid_request_id < 1 or aid_request_id > 9223372036854775807:
+                raise ValueError
+        except ValueError:
+            aid_request_id_error = "Select a valid aid request to fulfill."
+
     beneficiary = request.form.get("beneficiary", "").strip()
     assistance_type = request.form.get("assistance_type", "").strip()
     quantity_value = request.form.get("quantity", "").strip()
@@ -1242,6 +1363,7 @@ def create_distribution_record():
         "quantity": quantity_value,
         "distribution_date": distribution_date_value,
         "notes": notes,
+        "aid_request_id": aid_request_id_value,
     }
 
     try:
@@ -1254,7 +1376,9 @@ def create_distribution_record():
     except ValueError:
         distribution_date = None
 
-    if not beneficiary:
+    if aid_request_id_error:
+        error = aid_request_id_error
+    elif not beneficiary:
         error = "Enter a beneficiary name."
     elif any(not (character.isalpha() or character == " ") for character in beneficiary):
         error = "Beneficiary name can contain letters and spaces only."
@@ -1275,82 +1399,131 @@ def create_distribution_record():
         flash(error, "error")
         return render_distribution_records_page(form_values)
 
-    stock_error = None
+    creation_error = None
     try:
         with engine.begin() as conn:
-            conn.execute(text("LOCK TABLE distribution_records IN EXCLUSIVE MODE"))
-            next_id = conn.execute(
-                text("""
-                    SELECT COALESCE(
-                        MAX(CAST(SUBSTRING(record_id FROM 6) AS BIGINT)),
-                        0
-                    ) + 1
-                    FROM distribution_records
-                    WHERE record_id ~ '^DIST-[0-9]+$'
-                """),
-            ).scalar_one()
-            distribution_type = ASSISTANCE_TYPES[assistance_type]
-            remaining_quantity = conn.execute(
-                text("""
-                    SELECT remaining_quantity
-                    FROM assistance_inventory
-                    WHERE assistance_type = :assistance_type
-                    FOR UPDATE
-                """),
-                {"assistance_type": distribution_type},
-            ).scalar_one_or_none()
-            if remaining_quantity is None:
-                app.logger.error(
-                    "Inventory row is missing for assistance type %s.",
-                    distribution_type,
-                )
-                stock_error = "Inventory is unavailable for this assistance type. Please try again."
-            elif quantity > remaining_quantity:
-                stock_error = (
-                    f"Only {remaining_quantity} {distribution_type} units remain; "
-                    f"requested quantity is {quantity}."
-                )
-            else:
-                conn.execute(
+            if aid_request_id is not None:
+                pending_request = conn.execute(
                     text("""
-                        UPDATE assistance_inventory
-                        SET remaining_quantity = remaining_quantity - :quantity
-                        WHERE assistance_type = :assistance_type
+                        SELECT request_id
+                        FROM aid_requests
+                        WHERE request_id = :request_id
+                          AND status = 'Pending Review'
+                        FOR UPDATE
                     """),
-                    {
-                        "assistance_type": distribution_type,
-                        "quantity": quantity,
-                    },
-                )
-                record_id = f"DIST-{next_id:03d}"
-                saved_record_id = conn.execute(
+                    {"request_id": aid_request_id},
+                ).mappings().first()
+                if not pending_request:
+                    creation_error = "Only pending aid requests can be fulfilled."
+
+            if creation_error is None:
+                conn.execute(text("LOCK TABLE distribution_records IN EXCLUSIVE MODE"))
+                next_id = conn.execute(
                     text("""
-                        INSERT INTO distribution_records
-                            (record_id, beneficiary, assistance_type, quantity, distribution_date, notes)
-                        VALUES
-                            (:record_id, :beneficiary, :assistance_type, :quantity, :distribution_date, :notes)
-                        RETURNING record_id
+                        SELECT COALESCE(
+                            MAX(CAST(SUBSTRING(record_id FROM 6) AS BIGINT)),
+                            0
+                        ) + 1
+                        FROM distribution_records
+                        WHERE record_id ~ '^DIST-[0-9]+$'
                     """),
-                    {
-                        "record_id": record_id,
-                        "beneficiary": beneficiary,
-                        "assistance_type": distribution_type,
-                        "quantity": quantity,
-                        "distribution_date": distribution_date,
-                        "notes": notes,
-                    },
                 ).scalar_one()
+                distribution_type = ASSISTANCE_TYPES[assistance_type]
+                remaining_quantity = conn.execute(
+                    text("""
+                        SELECT remaining_quantity
+                        FROM assistance_inventory
+                        WHERE assistance_type = :assistance_type
+                        FOR UPDATE
+                    """),
+                    {"assistance_type": distribution_type},
+                ).scalar_one_or_none()
+                if remaining_quantity is None:
+                    app.logger.error(
+                        "Inventory row is missing for assistance type %s.",
+                        distribution_type,
+                    )
+                    creation_error = (
+                        "Inventory is unavailable for this assistance type. Please try again."
+                    )
+                elif quantity > remaining_quantity:
+                    creation_error = (
+                        f"Only {remaining_quantity} {distribution_type} units remain; "
+                        f"requested quantity is {quantity}."
+                    )
+                else:
+                    conn.execute(
+                        text("""
+                            UPDATE assistance_inventory
+                            SET remaining_quantity = remaining_quantity - :quantity
+                            WHERE assistance_type = :assistance_type
+                        """),
+                        {
+                            "assistance_type": distribution_type,
+                            "quantity": quantity,
+                        },
+                    )
+                    record_id = f"DIST-{next_id:03d}"
+                    saved_record_id = conn.execute(
+                        text("""
+                            INSERT INTO distribution_records
+                                (record_id, beneficiary, assistance_type, quantity, distribution_date, notes)
+                            VALUES
+                                (:record_id, :beneficiary, :assistance_type, :quantity, :distribution_date, :notes)
+                            RETURNING record_id
+                        """),
+                        {
+                            "record_id": record_id,
+                            "beneficiary": beneficiary,
+                            "assistance_type": distribution_type,
+                            "quantity": quantity,
+                            "distribution_date": distribution_date,
+                            "notes": notes,
+                        },
+                    ).scalar_one()
+                    conn.execute(
+                        text("""
+                            INSERT INTO assistance_history
+                                (record_id, assistance_type, quantity, received_date)
+                            VALUES
+                                (:record_id, :assistance_type, :quantity, :received_date)
+                        """),
+                        {
+                            "record_id": saved_record_id,
+                            "assistance_type": distribution_type,
+                            "quantity": quantity,
+                            "received_date": distribution_date,
+                        },
+                    )
+                    if aid_request_id is not None:
+                        conn.execute(
+                            text("""
+                                UPDATE aid_requests
+                                SET status = 'Approved'
+                                WHERE request_id = :request_id
+                                  AND status = 'Pending Review'
+                                RETURNING request_id
+                            """),
+                            {"request_id": aid_request_id},
+                        ).scalar_one()
     except SQLAlchemyError:
         app.logger.exception("Could not create distribution record.")
         flash("The distribution record could not be saved. Please try again.", "error")
         return render_distribution_records_page(form_values)
 
-    if stock_error:
-        flash(stock_error, "error")
+    if creation_error:
+        flash(creation_error, "error")
         return render_distribution_records_page(form_values)
 
-    flash(f"Distribution record {saved_record_id} created.", "success")
-    return redirect(url_for("assistance_distribution_page"))
+    if aid_request_id is not None:
+        flash(
+            f"Distribution record {saved_record_id} created; "
+            f"aid request REQ-{aid_request_id} approved.",
+            "success",
+        )
+    else:
+        flash(f"Distribution record {saved_record_id} created.", "success")
+    return redirect(url_for("distribution_records_page"))
 
 
 @app.route("/assistance-distribution/delete-record", methods=["POST"])
@@ -1359,7 +1532,7 @@ def delete_distribution_record():
     record_id = request.form.get("record_id", "").strip()
     if not record_id:
         flash("Select a distribution record to delete.", "error")
-        return redirect(url_for("assistance_distribution_page"))
+        return redirect(url_for("distribution_records_page"))
 
     deleted_record_id = None
     inventory_error = False
@@ -1415,7 +1588,7 @@ def delete_distribution_record():
     except SQLAlchemyError:
         app.logger.exception("Could not delete distribution record %s.", record_id)
         flash("The distribution record could not be deleted. Please try again.", "error")
-        return redirect(url_for("assistance_distribution_page"))
+        return redirect(url_for("distribution_records_page"))
 
     if inventory_error:
         flash("Inventory is unavailable; the distribution record was not deleted.", "error")
@@ -1426,7 +1599,7 @@ def delete_distribution_record():
             f"Distribution record {deleted_record_id} deleted and stock restored.",
             "success",
         )
-    return redirect(url_for("assistance_distribution_page"))
+    return redirect(url_for("distribution_records_page"))
 
 
 @app.route("/assistance-distribution/update-record", methods=["POST"])
@@ -1473,7 +1646,7 @@ def update_distribution_record():
 
     if error:
         flash(error, "error")
-        return redirect(url_for("assistance_distribution_page"))
+        return redirect(url_for("distribution_records_page"))
 
     stock_error = None
     try:
@@ -1574,14 +1747,29 @@ def update_distribution_record():
                                 "notes": notes,
                             },
                         ).scalar_one_or_none()
+                        if updated_record_id is not None:
+                            conn.execute(
+                                text("""
+                                    INSERT INTO assistance_history
+                                        (record_id, assistance_type, quantity, received_date)
+                                    SELECT record_id, assistance_type, quantity, distribution_date
+                                    FROM distribution_records
+                                    WHERE record_id = :record_id
+                                    ON CONFLICT (record_id) DO UPDATE
+                                    SET assistance_type = EXCLUDED.assistance_type,
+                                        quantity = EXCLUDED.quantity,
+                                        received_date = EXCLUDED.received_date
+                                """),
+                                {"record_id": record_id},
+                            )
     except SQLAlchemyError:
         app.logger.exception("Could not update distribution record.")
         flash("The distribution record could not be updated. Please try again.", "error")
-        return redirect(url_for("assistance_distribution_page"))
+        return redirect(url_for("distribution_records_page"))
 
     if stock_error:
         flash(stock_error, "error")
-        return redirect(url_for("assistance_distribution_page"))
+        return redirect(url_for("distribution_records_page"))
 
     if updated_record_id is None:
         flash("The distribution record could not be found.", "error")
@@ -1591,9 +1779,197 @@ def update_distribution_record():
             "success",
         )
         return redirect(
-            url_for("assistance_distribution_page", _anchor="assistance-history")
+            url_for("distribution_records_page")
         )
-    return redirect(url_for("assistance_distribution_page"))
+    return redirect(url_for("distribution_records_page"))
+
+
+def adjust_assistance_inventory(conn, old_type, old_quantity, new_type, new_quantity):
+    inventory_rows = conn.execute(
+        text("""
+            SELECT assistance_type, remaining_quantity
+            FROM assistance_inventory
+            WHERE assistance_type IN (:old_type, :new_type)
+            ORDER BY assistance_type
+            FOR UPDATE
+        """),
+        {"old_type": old_type, "new_type": new_type},
+    ).mappings().all()
+    inventory = {
+        row["assistance_type"]: row["remaining_quantity"]
+        for row in inventory_rows
+    }
+
+    if old_type not in inventory or new_type not in inventory:
+        app.logger.error("Inventory row is missing while updating assistance history.")
+        return "Inventory is unavailable for this update. Please try again."
+
+    available_quantity = inventory[new_type]
+    if old_type == new_type:
+        available_quantity += old_quantity
+    if new_quantity > available_quantity:
+        return (
+            f"Only {available_quantity} {new_type} units would remain available; "
+            f"requested quantity is {new_quantity}."
+        )
+
+    adjustments = {old_type: old_quantity}
+    adjustments[new_type] = adjustments.get(new_type, 0) - new_quantity
+    for assistance_type, adjustment in adjustments.items():
+        if adjustment:
+            conn.execute(
+                text("""
+                    UPDATE assistance_inventory
+                    SET remaining_quantity = remaining_quantity + :adjustment
+                    WHERE assistance_type = :assistance_type
+                """),
+                {
+                    "adjustment": adjustment,
+                    "assistance_type": assistance_type,
+                },
+            )
+    return None
+
+
+@app.route("/assistance-distribution/update-assistance-history", methods=["POST"])
+@role_required("Admin")
+def update_assistance_history_record():
+    record_id = request.form.get("record_id", "").strip()
+    assistance_type = request.form.get("assistance_type", "").strip()
+    quantity_value = request.form.get("quantity", "").strip()
+    received_date_value = request.form.get("distribution_date", "").strip()
+
+    try:
+        quantity = int(quantity_value)
+    except ValueError:
+        quantity = None
+
+    try:
+        received_date = date.fromisoformat(received_date_value)
+    except ValueError:
+        received_date = None
+
+    if not record_id:
+        error = "Select an assistance history record to update."
+    elif assistance_type not in ASSISTANCE_TYPES:
+        error = "Select a valid assistance type."
+    elif quantity is None or quantity < 1 or quantity > 2147483647:
+        error = "Quantity must be a whole number greater than zero."
+    elif received_date is None:
+        error = "Enter a valid received date."
+    else:
+        error = None
+
+    if error:
+        flash(error, "error")
+        return redirect(url_for("assistance_distribution_page"))
+
+    stock_error = None
+    saved_record = None
+    try:
+        with engine.begin() as conn:
+            distribution = conn.execute(
+                text("""
+                    SELECT assistance_type, quantity
+                    FROM distribution_records
+                    WHERE record_id = :record_id
+                    FOR UPDATE
+                """),
+                {"record_id": record_id},
+            ).mappings().first()
+            history = conn.execute(
+                text("""
+                    SELECT assistance_type, quantity, status
+                    FROM assistance_history
+                    WHERE record_id = :record_id
+                    FOR UPDATE
+                """),
+                {"record_id": record_id},
+            ).mappings().first()
+
+            if distribution is None:
+                saved_record = None
+            else:
+                old_type = history["assistance_type"] if history else distribution["assistance_type"]
+                old_quantity = history["quantity"] if history else distribution["quantity"]
+                new_type = ASSISTANCE_TYPES[assistance_type]
+                if history is None or history["status"] == "Received":
+                    stock_error = adjust_assistance_inventory(
+                        conn,
+                        old_type,
+                        old_quantity,
+                        new_type,
+                        quantity,
+                    )
+
+                if stock_error is None:
+                    if history:
+                        saved_record = conn.execute(
+                            text("""
+                                UPDATE assistance_history
+                                SET assistance_type = :assistance_type,
+                                    quantity = :quantity,
+                                    received_date = :received_date
+                                WHERE record_id = :record_id
+                                RETURNING record_id
+                            """),
+                            {
+                                "record_id": record_id,
+                                "assistance_type": new_type,
+                                "quantity": quantity,
+                                "received_date": received_date,
+                            },
+                        ).mappings().first()
+                    else:
+                        saved_record = conn.execute(
+                            text("""
+                                INSERT INTO assistance_history
+                                    (record_id, assistance_type, quantity, received_date)
+                                VALUES
+                                    (:record_id, :assistance_type, :quantity, :received_date)
+                                RETURNING record_id
+                            """),
+                            {
+                                "record_id": record_id,
+                                "assistance_type": new_type,
+                                "quantity": quantity,
+                                "received_date": received_date,
+                            },
+                        ).mappings().first()
+
+                    if saved_record:
+                        conn.execute(
+                            text("""
+                                UPDATE distribution_records
+                                SET assistance_type = :assistance_type,
+                                    quantity = :quantity,
+                                    distribution_date = :received_date
+                                WHERE record_id = :record_id
+                            """),
+                            {
+                                "record_id": record_id,
+                                "assistance_type": new_type,
+                                "quantity": quantity,
+                                "received_date": received_date,
+                            },
+                        )
+    except SQLAlchemyError:
+        app.logger.exception("Could not save assistance history record %s.", record_id)
+        flash("The assistance history record could not be saved. Please try again.", "error")
+        return redirect(url_for("assistance_distribution_page"))
+
+    if stock_error:
+        flash(stock_error, "error")
+        return redirect(url_for("assistance_distribution_page"))
+    elif saved_record is None:
+        flash("The selected distribution record could not be found.", "error")
+        return redirect(url_for("assistance_distribution_page"))
+    else:
+        flash(
+            f"Assistance history record {saved_record['record_id']} updated.",
+            "success",
+        )
+    return redirect(url_for("assistance_distribution_page", _anchor="assistance-history"))
 
 
 @app.route("/donor-beneficiary-management", methods=["GET", "POST"])
@@ -2649,9 +3025,62 @@ def redirect_to_donation_records():
 
 
 @app.route("/request-aid", methods=["GET", "POST"])
-@role_required("User")
+@login_required
 def request_aid_page():
+    is_admin = session.get("role") == "Admin"
     if request.method == "POST":
+        if is_admin:
+            request_id_value = request.form.get("review_request_id", "").strip()
+            review_action = request.form.get("review_action", "").strip()
+            try:
+                request_id = int(request_id_value)
+                if request_id < 1 or request_id > 9223372036854775807:
+                    raise ValueError
+            except ValueError:
+                flash("Select a valid aid request to review.", "error")
+                return redirect(url_for("request_aid_page"))
+
+            if review_action == "approve":
+                return redirect(
+                    url_for("distribution_records_page", aid_request_id=request_id)
+                )
+
+            status_by_action = {"reject": "Rejected"}
+            status = status_by_action.get(review_action)
+            if status is None:
+                flash("Choose whether to approve or reject the request.", "error")
+                return redirect(url_for("request_aid_page"))
+
+            try:
+                with engine.begin() as conn:
+                    reviewed_request = conn.execute(
+                        text("""
+                            UPDATE aid_requests
+                            SET status = :status
+                            WHERE request_id = :request_id
+                              AND status = 'Pending Review'
+                            RETURNING request_id
+                        """),
+                        {"request_id": request_id, "status": status},
+                    ).mappings().first()
+            except SQLAlchemyError:
+                app.logger.exception(
+                    "Could not review aid request %s as %s.",
+                    request_id,
+                    status,
+                )
+                flash("The aid request could not be reviewed. Please try again.", "error")
+                return redirect(url_for("request_aid_page"))
+
+            if reviewed_request:
+                flash(
+                    f"Aid request REQ-{reviewed_request['request_id']} marked {status}.",
+                    "success",
+                )
+            else:
+                flash("Only pending aid requests can be reviewed.", "error")
+            return redirect(url_for("request_aid_page"))
+
         delete_request_id_value = request.form.get("delete_request_id", "").strip()
         if delete_request_id_value:
             try:
@@ -2790,25 +3219,37 @@ def request_aid_page():
     editing_request = None
     try:
         with engine.connect() as conn:
-            aid_requests = conn.execute(
-                text("""
-                    SELECT request_id, assistance_type, quantity, details,
-                           submitted_date, status
-                    FROM aid_requests
-                    WHERE auth_user_id = :auth_user_id
-                    ORDER BY submitted_date DESC, request_id DESC
-                """),
-                {"auth_user_id": UUID(session["user_id"])},
-            ).mappings().all()
+            if is_admin:
+                aid_requests = conn.execute(
+                    text("""
+                        SELECT r.request_id, r.assistance_type, r.quantity, r.details,
+                               r.submitted_date, r.status,
+                               COALESCE(u.full_name, 'Unknown user') AS requester_name
+                        FROM aid_requests r
+                        LEFT JOIN users u ON u.auth_user_id = r.auth_user_id
+                        ORDER BY r.submitted_date DESC, r.request_id DESC
+                    """)
+                ).mappings().all()
+            else:
+                aid_requests = conn.execute(
+                    text("""
+                        SELECT request_id, assistance_type, quantity, details,
+                               submitted_date, status
+                        FROM aid_requests
+                        WHERE auth_user_id = :auth_user_id
+                        ORDER BY submitted_date DESC, request_id DESC
+                    """),
+                    {"auth_user_id": UUID(session["user_id"])},
+                ).mappings().all()
     except SQLAlchemyError:
         app.logger.exception(
             "Could not load aid requests for authenticated user %s.",
             session.get("user_id"),
         )
-        flash("Your aid requests could not be loaded. Please try again.", "error")
+        flash("Aid requests could not be loaded. Please try again.", "error")
         aid_requests = []
 
-    edit_request_id_value = request.args.get("edit", "").strip()
+    edit_request_id_value = request.args.get("edit", "").strip() if not is_admin else ""
     if edit_request_id_value:
         try:
             edit_request_id = int(edit_request_id_value)
@@ -2836,6 +3277,7 @@ def request_aid_page():
         aid_requests=aid_requests,
         assistance_types=ASSISTANCE_TYPES,
         editing_request=editing_request,
+        is_admin=is_admin,
     )
 
 def module_id(value):

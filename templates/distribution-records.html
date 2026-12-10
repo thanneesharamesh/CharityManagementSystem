@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Distribution Records | Charity Management</title>
+  <script>document.documentElement.classList.add("has-sidebar-menu");</script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+  <script src="{{ url_for('static', filename='sidebar.js') }}" defer></script>
+</head>
+<body>
+  <div class="app-layout">
+    <aside class="sidebar">
+      <div class="brand">
+        <h1>Charity Management</h1>
+        <p>Centralised Non-Profit Portal</p>
+      </div>
+      <div class="nav-group-label">Admin Modules</div>
+      <a href="{{url_for('fundraising_campaign_page')}}" class="nav-item">Fundraising Campaign Management</a>
+      <a href="{{url_for('donor_beneficiary_management_page')}}" class="nav-item">Donor, Donation &amp; Beneficiary</a>
+      <a href="{{ url_for('assistance_distribution_page') }}" class="nav-item">Assistance Distribution Overview</a>
+      <a href="{{ url_for('distribution_records_page') }}" class="nav-item active" aria-current="page">Distribution Records</a>
+      <a href="{{ url_for('assistance_records_page') }}" class="nav-item">Assistance Records</a>
+      <a href="{{ url_for('request_aid_page') }}" class="nav-item">Request Aid</a>
+    </aside>
+
+    <main class="main-content">
+      <div class="module-wrapper">
+        {% include "_account_toolbar.html" %}
+        <div class="page-header">
+          <h2>Distribution Records</h2>
+          <p>Create, update, and delete distributions while tracking remaining item stock.</p>
+        </div>
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            {% for category, message in messages %}
+              <div class="login-messages{% if category == 'success' %} login-messages-success{% endif %}"
+                   role="{{ 'status' if category == 'success' else 'alert' }}">
+                <p>{{ message }}</p>
+              </div>
+            {% endfor %}
+          {% endif %}
+        {% endwith %}
+
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-label">Food Packs Remaining</div>
+            <div class="stat-value">{{ remaining_stock.get('Food Pack', 'Unavailable') }}</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Medical Kits Remaining</div>
+            <div class="stat-value">{{ remaining_stock.get('Medical Kit', 'Unavailable') }}</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Hygiene Kits Remaining</div>
+            <div class="stat-value">{{ remaining_stock.get('Hygiene Kit', 'Unavailable') }}</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Cash Vouchers Remaining</div>
+            <div class="stat-value">{{ remaining_stock.get('Cash Voucher', 'Unavailable') }}</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div id="distribution-form-title" class="card-title">
+            {{ "Fulfill Aid Request REQ-" ~ form_values.get('aid_request_id') if form_values.get('aid_request_id') else "Create Distribution Record" }}
+          </div>
+          {% if form_values.get('aid_request_id') %}
+            <p class="form-hint">
+              Saving this distribution record will approve the aid request.
+            </p>
+          {% endif %}
+          <form id="distribution-form" method="post" action="{{ url_for('create_distribution_record') }}"
+                data-update-action="{{ url_for('update_distribution_record') }}">
+            <input type="hidden" id="distribution-record-id" name="record_id">
+            <input type="hidden" name="aid_request_id" value="{{ form_values.get('aid_request_id', '') }}">
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="distribution-beneficiary">Beneficiary Name</label>
+                <input type="text" id="distribution-beneficiary" name="beneficiary" maxlength="120"
+                       value="{{ form_values.get('beneficiary', '') }}"
+                       placeholder="e.g., Ahmad bin Ali" required
+                       {% if records_load_error %}disabled{% endif %}>
+              </div>
+              <div class="form-group">
+                <label for="distribution-type">Assistance Type</label>
+                <select id="distribution-type" name="assistance_type" required
+                        {% if records_load_error %}disabled{% endif %}>
+                  <option value="">-- Select Assistance Type --</option>
+                  {% for value, label in assistance_types.items() %}
+                    <option value="{{ value }}"
+                            {% if form_values.get('assistance_type') == value %}selected{% endif %}>
+                      {{ label }}
+                    </option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="distribution-quantity">Quantity</label>
+                <input type="number" id="distribution-quantity" name="quantity" min="1"
+                       max="2147483647" value="{{ form_values.get('quantity', '') }}"
+                       placeholder="e.g., 2" required {% if records_load_error %}disabled{% endif %}>
+              </div>
+              <div class="form-group">
+                <label for="distribution-date">Distribution Date</label>
+                <input type="date" id="distribution-date" name="distribution_date"
+                       value="{{ form_values.get('distribution_date', '') }}"
+                       required {% if records_load_error %}disabled{% endif %}>
+              </div>
+              <div class="form-group full-width">
+                <label for="distribution-notes">Distribution Details / Notes</label>
+                <textarea id="distribution-notes" name="notes" rows="2" maxlength="2000"
+                          placeholder="Optional remarks or delivery location..."
+                          {% if records_load_error %}disabled{% endif %}>{{ form_values.get('notes', '') }}</textarea>
+              </div>
+            </div>
+            <div class="form-actions">
+              <button type="submit" id="distribution-submit-button" class="btn btn-primary"
+                      {% if records_load_error %}disabled{% endif %}>
+                {{ "Create Record &amp; Approve Request" if form_values.get('aid_request_id') else "Create Record" }}
+              </button>
+              <button type="reset" class="btn btn-secondary">Clear Form</button>
+              {% if form_values.get('aid_request_id') %}
+                <a href="{{ url_for('request_aid_page') }}" class="btn btn-secondary">Cancel</a>
+              {% endif %}
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="table-toolbar">
+            <div id="distribution-records" class="card-title" style="margin-bottom: 0;">
+              Distribution Records
+            </div>
+            <div class="table-filters" aria-label="Distribution record filters">
+              <label class="sr-only" for="distribution-search">Search distribution records</label>
+              <input type="search" id="distribution-search" class="search-input" placeholder="Search distribution records...">
+              <label class="sr-only" for="distribution-type-filter">Assistance type</label>
+              <select id="distribution-type-filter" class="filter-select">
+                <option value="">All assistance types</option>
+                <option>Food Pack</option>
+                <option>Medical Kit</option>
+                <option>Hygiene Kit</option>
+                <option>Cash Voucher</option>
+              </select>
+              <label class="sr-only" for="distribution-date-from">From date</label>
+              <input type="date" id="distribution-date-from" class="filter-date" aria-label="From date">
+              <label class="sr-only" for="distribution-date-to">To date</label>
+              <input type="date" id="distribution-date-to" class="filter-date" aria-label="To date">
+              <label class="sr-only" for="distribution-sort">Sort distribution records</label>
+              <select id="distribution-sort" class="filter-select">
+                <option value="latest">Latest</option>
+                <option value="oldest">Oldest</option>
+              </select>
+              <button type="button" id="distribution-reset" class="btn btn-secondary btn-sm">Reset</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Record ID</th>
+                  <th>Beneficiary</th>
+                  <th>Assistance Type</th>
+                  <th>Quantity</th>
+                  <th>Distribution Date</th>
+                  <th>Distribution Details / Notes</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="distribution-record-rows">
+                {% if records_load_error %}
+                  <tr id="distribution-empty-state">
+                    <td colspan="7">Records are unavailable right now. Please try again later.</td>
+                  </tr>
+                {% elif distribution_records %}
+                  {% for record in distribution_records %}
+                    <tr data-distribution-record data-date="{{ record.distribution_date.isoformat() }}">
+                      <td>{{ record.record_id }}</td>
+                      <td>{{ record.beneficiary or 'Not specified' }}</td>
+                      <td>{{ record.assistance_type }}</td>
+                      <td>{{ record.quantity }}</td>
+                      <td>{{ record.distribution_date.isoformat() }}</td>
+                      <td>{{ record.notes or 'No notes' }}</td>
+                      <td class="actions-cell">
+                        <button type="button" class="btn btn-sm btn-edit"
+                                data-update-record="{{ record.record_id }}"
+                                data-beneficiary="{{ record.beneficiary or '' }}"
+                                data-assistance-type="{{ record.assistance_type }}"
+                                data-quantity="{{ record.quantity }}"
+                                data-date="{{ record.distribution_date.isoformat() }}"
+                                data-notes="{{ record.notes or '' }}">Update</button>
+                        <form method="post" action="{{ url_for('delete_distribution_record') }}"
+                              class="delete-record-form" data-delete-record="{{ record.record_id }}">
+                          <input type="hidden" name="record_id" value="{{ record.record_id }}">
+                          <button type="submit" class="btn btn-sm btn-delete">Delete</button>
+                        </form>
+                      </td>
+                    </tr>
+                  {% endfor %}
+                  <tr id="distribution-empty-state" hidden>
+                    <td colspan="7">No distribution records match these filters.</td>
+                  </tr>
+                {% else %}
+                  <tr id="distribution-empty-state">
+                    <td colspan="7">No distribution records yet.</td>
+                  </tr>
+                {% endif %}
+              </tbody>
+            </table>
+          </div>
+          <div class="table-pagination">
+            <p id="distribution-summary" class="pagination-summary" aria-live="polite"></p>
+            <nav id="distribution-pagination" class="pagination" aria-label="Distribution record pages"></nav>
+          </div>
+        </div>
+
+      </div>
+    </main>
+  </div>
+  <script>
+    const setupRecordTable = options => {
+      const rows = Array.from(document.querySelectorAll(options.rowSelector));
+      const pageSize = options.pageSize || 10;
+      let currentPage = 1;
+
+      const render = () => {
+        const search = document.getElementById(options.searchId).value.trim().toLowerCase();
+        const type = document.getElementById(options.typeId).value.toLowerCase();
+        const status = options.statusId
+          ? document.getElementById(options.statusId).value.toLowerCase()
+          : "";
+        const dateFrom = document.getElementById(options.dateFromId).value;
+        const dateTo = document.getElementById(options.dateToId).value;
+        const sort = document.getElementById(options.sortId).value;
+
+        const matchingRows = rows.filter(row => {
+          const matchesSearch = options.searchColumns.some(index =>
+            row.cells[index].textContent.trim().toLowerCase().includes(search)
+          );
+          const matchesType = !type
+            || row.cells[options.typeColumn].textContent.trim().toLowerCase() === type;
+          const matchesStatus = !status
+            || row.cells[options.statusColumn].textContent.trim().toLowerCase() === status;
+          const date = row.dataset.date;
+          return (!search || matchesSearch)
+            && matchesType
+            && matchesStatus
+            && (!dateFrom || date >= dateFrom)
+            && (!dateTo || date <= dateTo);
+        });
+
+        matchingRows.sort((first, second) => {
+          const comparison = first.dataset.date.localeCompare(second.dataset.date);
+          return sort === "latest" ? -comparison : comparison;
+        });
+
+        const pageCount = Math.max(1, Math.ceil(matchingRows.length / pageSize));
+        currentPage = Math.min(currentPage, pageCount);
+        const firstIndex = (currentPage - 1) * pageSize;
+        const pageRows = matchingRows.slice(firstIndex, firstIndex + pageSize);
+        const tableBody = document.getElementById(options.rowsId);
+        const emptyState = document.getElementById(options.emptyId);
+
+        rows.forEach(row => {
+          row.hidden = !pageRows.includes(row);
+        });
+        pageRows.forEach(row => tableBody.insertBefore(row, emptyState));
+        emptyState.hidden = matchingRows.length > 0;
+
+        const firstShown = matchingRows.length ? firstIndex + 1 : 0;
+        const lastShown = Math.min(firstIndex + pageSize, matchingRows.length);
+        document.getElementById(options.summaryId).textContent =
+          `Showing ${firstShown}–${lastShown} of ${matchingRows.length} entries`;
+
+        const pagination = document.getElementById(options.paginationId);
+        pagination.replaceChildren();
+        const addPageButton = (label, page, disabled, active) => {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = `page-btn${active ? " active" : ""}`;
+          button.textContent = label;
+          button.disabled = disabled;
+          if (active) button.setAttribute("aria-current", "page");
+          button.addEventListener("click", () => {
+            currentPage = page;
+            render();
+          });
+          pagination.appendChild(button);
+        };
+
+        addPageButton("Previous", Math.max(1, currentPage - 1), currentPage === 1, false);
+        for (let page = 1; page <= pageCount; page += 1) {
+          addPageButton(String(page), page, false, page === currentPage);
+        }
+        addPageButton("Next", Math.min(pageCount, currentPage + 1), currentPage === pageCount, false);
+      };
+
+      [options.searchId, options.typeId, options.statusId, options.dateFromId,
+        options.dateToId, options.sortId].filter(Boolean).forEach(id => {
+        const control = document.getElementById(id);
+        control.addEventListener(id === options.searchId ? "input" : "change", () => {
+          currentPage = 1;
+          render();
+        });
+      });
+
+      document.getElementById(options.resetId).addEventListener("click", () => {
+        [options.searchId, options.typeId, options.statusId, options.dateFromId,
+          options.dateToId].filter(Boolean).forEach(id => {
+          document.getElementById(id).value = "";
+        });
+        document.getElementById(options.sortId).value = "latest";
+        currentPage = 1;
+        render();
+      });
+
+      render();
+    };
+
+    setupRecordTable({
+      rowSelector: "[data-distribution-record]",
+      searchId: "distribution-search",
+      searchColumns: [0, 1, 2, 3, 4],
+      typeId: "distribution-type-filter",
+      typeColumn: 2,
+      dateFromId: "distribution-date-from",
+      dateToId: "distribution-date-to",
+      sortId: "distribution-sort",
+      resetId: "distribution-reset",
+      rowsId: "distribution-record-rows",
+      emptyId: "distribution-empty-state",
+      summaryId: "distribution-summary",
+      paginationId: "distribution-pagination",
+      pageSize: 5,
+    });
+
+    const distributionForm = document.getElementById("distribution-form");
+    const distributionRecordId = document.getElementById("distribution-record-id");
+    const distributionSubmitButton = document.getElementById("distribution-submit-button");
+    const distributionFormTitle = document.getElementById("distribution-form-title");
+    const isAidRequestFulfillment = {{ "true" if form_values.get('aid_request_id') else "false" }};
+    const createAction = distributionForm.action;
+    const beneficiaryInput = document.getElementById("distribution-beneficiary");
+    beneficiaryInput.addEventListener("input", () => {
+      beneficiaryInput.value = beneficiaryInput.value.replace(/[^\p{L} ]/gu, "");
+    });
+
+    distributionForm.addEventListener("reset", () => {
+      distributionRecordId.value = "";
+      distributionForm.action = createAction;
+      distributionSubmitButton.textContent = isAidRequestFulfillment
+        ? "Create Record & Approve Request"
+        : "Create Record";
+      distributionFormTitle.textContent = isAidRequestFulfillment
+        ? "Fulfill Aid Request"
+        : "Create Distribution Record";
+    });
+    document.querySelectorAll("[data-update-record]").forEach(button => {
+      button.addEventListener("click", () => {
+        distributionRecordId.value = button.dataset.updateRecord;
+        document.getElementById("distribution-beneficiary").value = button.dataset.beneficiary;
+        const assistanceType = document.getElementById("distribution-type");
+        const matchingOption = Array.from(assistanceType.options).find(option =>
+          option.textContent.trim() === button.dataset.assistanceType
+        );
+        assistanceType.value = matchingOption ? matchingOption.value : "";
+        document.getElementById("distribution-quantity").value = button.dataset.quantity;
+        document.getElementById("distribution-date").value = button.dataset.date;
+        document.getElementById("distribution-notes").value = button.dataset.notes;
+        distributionForm.action = distributionForm.dataset.updateAction;
+        distributionSubmitButton.textContent = "Update Record";
+        distributionFormTitle.textContent = "Update Distribution Record";
+        distributionForm.scrollIntoView({
+          behavior: "smooth",
+          block: "start",
+        });
+        document.getElementById("distribution-beneficiary").focus();
+      });
+    });
+    document.querySelectorAll("[data-delete-record]").forEach(form => {
+      form.addEventListener("submit", event => {
+        const recordId = form.dataset.deleteRecord;
+        if (!window.confirm(`Are you sure you want to delete distribution record ${recordId}?`)) {
+          event.preventDefault();
+        }
+      });
+    });
+  </script>
+</body>
+</html>
