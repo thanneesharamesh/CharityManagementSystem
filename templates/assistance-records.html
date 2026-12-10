@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Assistance Records | Charity Management</title>
+  <script>document.documentElement.classList.add("has-sidebar-menu");</script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+  <script src="{{ url_for('static', filename='sidebar.js') }}" defer></script>
+</head>
+<body>
+  <div class="app-layout">
+    <aside class="sidebar">
+      <div class="brand">
+        <h1>Charity Management</h1>
+        <p>Centralised Non-Profit Portal</p>
+      </div>
+      <div class="nav-group-label">Admin Modules</div>
+      <a href="{{ url_for('fundraising_campaign_page') }}" class="nav-item">Fundraising Campaign Management</a>
+      <a href="{{ url_for('donor_beneficiary_management_page') }}" class="nav-item">Donor, Donation &amp; Beneficiary</a>
+      <a href="{{ url_for('assistance_distribution_page') }}" class="nav-item">Assistance Distribution Overview</a>
+      <a href="{{ url_for('distribution_records_page') }}" class="nav-item">Distribution Records</a>
+      <a href="{{ url_for('assistance_records_page') }}" class="nav-item active" aria-current="page">Assistance Records</a>
+      <a href="{{ url_for('request_aid_page') }}" class="nav-item">Request Aid</a>
+    </aside>
+
+    <main class="main-content">
+      <div class="module-wrapper">
+        {% include "_account_toolbar.html" %}
+        <div class="page-header">
+          <h2>Assistance Records</h2>
+          <p>Browse records of assistance received.</p>
+        </div>
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            {% for category, message in messages %}
+              <div class="login-messages{% if category == 'success' %} login-messages-success{% endif %}"
+                   role="{{ 'status' if category == 'success' else 'alert' }}">
+                <p>{{ message }}</p>
+              </div>
+            {% endfor %}
+          {% endif %}
+        {% endwith %}
+
+        <div class="card">
+          <div class="table-toolbar">
+            <div class="card-title" style="margin-bottom: 0;">Assistance History</div>
+            <div class="table-filters" aria-label="Assistance history filters">
+              <label class="sr-only" for="assistance-search">Search assistance records</label>
+              <input type="search" id="assistance-search" class="search-input" placeholder="Search assistance records...">
+              <label class="sr-only" for="assistance-type-filter">Assistance type</label>
+              <select id="assistance-type-filter" class="filter-select">
+                <option value="">All assistance types</option>
+                <option>Food Pack</option>
+                <option>Medical Kit</option>
+                <option>Hygiene Kit</option>
+                <option>Cash Voucher</option>
+              </select>
+              <label class="sr-only" for="assistance-status-filter">Status</label>
+              <select id="assistance-status-filter" class="filter-select">
+                <option value="">All statuses</option>
+                <option>Received</option>
+              </select>
+              <label class="sr-only" for="assistance-date-from">From date</label>
+              <input type="date" id="assistance-date-from" class="filter-date" aria-label="From date">
+              <label class="sr-only" for="assistance-date-to">To date</label>
+              <input type="date" id="assistance-date-to" class="filter-date" aria-label="To date">
+              <label class="sr-only" for="assistance-sort">Sort assistance records</label>
+              <select id="assistance-sort" class="filter-select">
+                <option value="latest">Latest</option>
+                <option value="oldest">Oldest</option>
+              </select>
+              <button type="button" id="assistance-reset" class="btn btn-secondary btn-sm">Reset</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Record ID</th>
+                  <th>Assistance Type</th>
+                  <th>Quantity Received</th>
+                  <th>Received Date</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="assistance-record-rows">
+                {% if records_load_error %}
+                  <tr id="assistance-empty-state">
+                    <td colspan="5">Records are unavailable right now. Please try again later.</td>
+                  </tr>
+                {% elif assistance_history %}
+                  {% for record in assistance_history %}
+                    <tr data-assistance-record data-date="{{ record.received_date.isoformat() }}">
+                      <td>{{ record.record_id }}</td>
+                      <td>{{ record.assistance_type }}</td>
+                      <td>{{ record.quantity }}</td>
+                      <td>{{ record.received_date.isoformat() }}</td>
+                      <td><span class="badge badge-green">{{ record.status }}</span></td>
+                    </tr>
+                  {% endfor %}
+                  <tr id="assistance-empty-state" hidden>
+                    <td colspan="5">No assistance records match these filters.</td>
+                  </tr>
+                {% else %}
+                  <tr id="assistance-empty-state">
+                    <td colspan="5">No assistance records yet.</td>
+                  </tr>
+                {% endif %}
+              </tbody>
+            </table>
+          </div>
+          <div class="table-pagination">
+            <p id="assistance-summary" class="pagination-summary" aria-live="polite"></p>
+            <nav id="assistance-pagination" class="pagination" aria-label="Assistance history pages"></nav>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+  <script>
+    const rows = Array.from(document.querySelectorAll("[data-assistance-record]"));
+    const pageSize = 5;
+    let currentPage = 1;
+
+    const render = () => {
+      const search = document.getElementById("assistance-search").value.trim().toLowerCase();
+      const type = document.getElementById("assistance-type-filter").value.toLowerCase();
+      const status = document.getElementById("assistance-status-filter").value.toLowerCase();
+      const dateFrom = document.getElementById("assistance-date-from").value;
+      const dateTo = document.getElementById("assistance-date-to").value;
+      const sort = document.getElementById("assistance-sort").value;
+      const matchingRows = rows.filter(row => {
+        const cellsMatch = Array.from(row.cells).some(cell =>
+          cell.textContent.trim().toLowerCase().includes(search)
+        );
+        const matchesType = !type || row.cells[1].textContent.trim().toLowerCase() === type;
+        const matchesStatus = !status || row.cells[4].textContent.trim().toLowerCase() === status;
+        const date = row.dataset.date;
+        return (!search || cellsMatch)
+          && matchesType
+          && matchesStatus
+          && (!dateFrom || date >= dateFrom)
+          && (!dateTo || date <= dateTo);
+      });
+
+      matchingRows.sort((first, second) => {
+        const comparison = first.dataset.date.localeCompare(second.dataset.date);
+        return sort === "latest" ? -comparison : comparison;
+      });
+
+      const pageCount = Math.max(1, Math.ceil(matchingRows.length / pageSize));
+      currentPage = Math.min(currentPage, pageCount);
+      const firstIndex = (currentPage - 1) * pageSize;
+      const pageRows = matchingRows.slice(firstIndex, firstIndex + pageSize);
+      const tableBody = document.getElementById("assistance-record-rows");
+      const emptyState = document.getElementById("assistance-empty-state");
+
+      rows.forEach(row => {
+        row.hidden = !pageRows.includes(row);
+      });
+      pageRows.forEach(row => tableBody.insertBefore(row, emptyState));
+      emptyState.hidden = matchingRows.length > 0;
+
+      const firstShown = matchingRows.length ? firstIndex + 1 : 0;
+      const lastShown = Math.min(firstIndex + pageSize, matchingRows.length);
+      document.getElementById("assistance-summary").textContent =
+        `Showing ${firstShown}–${lastShown} of ${matchingRows.length} entries`;
+
+      const pagination = document.getElementById("assistance-pagination");
+      pagination.replaceChildren();
+      const addPageButton = (label, page, disabled, active) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = `page-btn${active ? " active" : ""}`;
+        button.textContent = label;
+        button.disabled = disabled;
+        if (active) button.setAttribute("aria-current", "page");
+        button.addEventListener("click", () => {
+          currentPage = page;
+          render();
+        });
+        pagination.appendChild(button);
+      };
+
+      addPageButton("Previous", Math.max(1, currentPage - 1), currentPage === 1, false);
+      for (let page = 1; page <= pageCount; page += 1) {
+        addPageButton(String(page), page, false, page === currentPage);
+      }
+      addPageButton("Next", Math.min(pageCount, currentPage + 1), currentPage === pageCount, false);
+    };
+
+    ["assistance-search", "assistance-type-filter", "assistance-status-filter",
+      "assistance-date-from", "assistance-date-to", "assistance-sort"].forEach(id => {
+      document.getElementById(id).addEventListener(
+        id === "assistance-search" ? "input" : "change",
+        () => {
+          currentPage = 1;
+          render();
+        },
+      );
+    });
+
+    document.getElementById("assistance-reset").addEventListener("click", () => {
+      ["assistance-search", "assistance-type-filter", "assistance-status-filter",
+        "assistance-date-from", "assistance-date-to"].forEach(id => {
+        document.getElementById(id).value = "";
+      });
+      document.getElementById("assistance-sort").value = "latest";
+      currentPage = 1;
+      render();
+    });
+
+    render();
+  </script>
+</body>
+</html>
