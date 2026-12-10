@@ -21,32 +21,40 @@
       <a href="{{url_for('assistance_distribution_page')}}" class="nav-item">Assistance Distribution Management</a>
     </aside>
 
-    <main class="main-content">
+    <main class="main-content" data-current-section="{{ section }}" data-current-view="{{ view }}">
       <div class="module-wrapper management-module-wrapper">
         {% include "_account_toolbar.html" %}
         <div class="page-header">
           <h2>Donor, Donation &amp; Beneficiary Management</h2>
           <p>Manage donor profiles, financial and non-financial donations, beneficiary records, and eligibility assessments.</p>
         </div>
-        <p class="management-preview-note">UI preview only: sample records and counts are not connected to the database or saved yet.</p>
-        <p class="management-preview-feedback" id="management-preview-feedback" role="status" hidden></p>
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            {% for category, message in messages %}
+              <div class="login-messages{% if category == 'success' %} login-messages-success{% endif %}"
+                   role="{{ 'status' if category == 'success' else 'alert' }}">
+                <p>{{ message }}</p>
+              </div>
+            {% endfor %}
+          {% endif %}
+        {% endwith %}
 
         <div class="stats-grid">
           <div class="stat-card">
             <div class="stat-label">Registered Donors</div>
-            <div class="stat-value">128</div>
+            <div class="stat-value">{{ stats.donor_count }}</div>
           </div>
           <div class="stat-card">
-            <div class="stat-label">Total Financial Donations</div>
-            <div class="stat-value">RM 45,800</div>
+            <div class="stat-label">Verified Financial Donations</div>
+            <div class="stat-value">RM {{ '{:,.2f}'.format(stats.verified_financial_total) }}</div>
           </div>
           <div class="stat-card">
             <div class="stat-label">Registered Beneficiaries</div>
-            <div class="stat-value">64</div>
+            <div class="stat-value">{{ stats.beneficiary_count }}</div>
           </div>
           <div class="stat-card">
             <div class="stat-label">Pending Assessments</div>
-            <div class="stat-value">9</div>
+            <div class="stat-value">{{ stats.pending_assessments }}</div>
           </div>
         </div>
 
@@ -120,49 +128,85 @@
           </section>
           <div class="card management-content" data-management-content="donor-add" hidden>
             <button type="button" class="btn btn-secondary btn-sm management-action-back">&larr; Back to donor options</button>
-            <div class="card-title">Add Donor Record</div>
-            <form>
+            <div class="card-title">{% if editing_donor %}Update Donor Record{% else %}Add Donor Record{% endif %}</div>
+            <form method="post" action="{{ url_for('donor_beneficiary_management_page') }}">
+              <input type="hidden" name="csrf" value="{{ csrf }}">
+              <input type="hidden" name="section" value="donors">
+              <input type="hidden" name="view" value="donor-add">
+              <input type="hidden" name="action" value="{{ 'donor_update' if editing_donor else 'donor_create' }}">
+              {% if editing_donor %}
+                <input type="hidden" name="user_id" value="{{ editing_donor.user_id }}">
+              {% endif %}
               <div class="form-grid">
                 <div class="form-group">
-                  <label for="donor-name">Full Name</label>
-                  <input type="text" id="donor-name" placeholder="e.g. Tan Wei Ming">
+                  <label for="donor-name">Full Name <span class="required-indicator" aria-hidden="true">*</span></label>
+                  <input type="text" id="donor-name" name="full_name" maxlength="100" required
+                         value="{{ editing_donor.full_name if editing_donor else '' }}"
+                         placeholder="e.g. Tan Wei Ming">
                 </div>
                 <div class="form-group">
-                  <label for="donor-email">Email Address</label>
-                  <input type="email" id="donor-email" placeholder="e.g. weiming@email.com">
+                  <label for="donor-email">Email Address <span class="required-indicator" aria-hidden="true">*</span></label>
+                  <input type="email" id="donor-email" name="email" maxlength="100" required
+                         value="{{ editing_donor.email if editing_donor else '' }}"
+                         {% if editing_donor and editing_donor.auth_user_id %}readonly aria-describedby="donor-linked-email-note"{% endif %}
+                         placeholder="e.g. weiming@email.com">
+                  {% if editing_donor and editing_donor.auth_user_id %}
+                    <span class="field-optional" id="donor-linked-email-note">Change this email through account settings to keep login details in sync.</span>
+                  {% endif %}
                 </div>
                 <div class="form-group">
-                  <label for="donor-phone">Contact Number</label>
-                  <input type="tel" id="donor-phone" placeholder="e.g. 012-3456789">
+                  <label for="donor-phone">Contact Number <span class="required-indicator" aria-hidden="true">*</span></label>
+                  <input type="tel" id="donor-phone" name="phone" maxlength="15" required
+                         value="{{ editing_donor.phone if editing_donor else '' }}"
+                         placeholder="e.g. 012-3456789">
                 </div>
                 <div class="form-group">
-                  <label for="donor-address">Address</label>
-                  <input type="text" id="donor-address" placeholder="e.g. George Town, Penang">
+                  <label for="donor-type">Donor Type <span class="required-indicator" aria-hidden="true">*</span></label>
+                  <select id="donor-type" name="donor_type" required>
+                    <option value="">Choose donor type</option>
+                    <option value="Individual" {% if editing_donor and editing_donor.donor_type == 'Individual' %}selected{% endif %}>Individual</option>
+                    <option value="Organisation" {% if editing_donor and editing_donor.donor_type == 'Organisation' %}selected{% endif %}>Organisation</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="donor-address">Address <span class="required-indicator" aria-hidden="true">*</span></label>
+                  <input type="text" id="donor-address" name="address" maxlength="255" required
+                         value="{{ editing_donor.address if editing_donor else '' }}"
+                         placeholder="e.g. George Town, Penang">
                 </div>
               </div>
               <div class="form-actions">
-                <button type="submit" class="btn btn-primary">Save Donor</button>
-                <button type="reset" class="btn btn-secondary">Clear</button>
+                <button type="submit" class="btn btn-primary">{{ 'Save Changes' if editing_donor else 'Save Donor' }}</button>
+                {% if editing_donor %}
+                  <a class="btn btn-secondary" href="{{ url_for('donor_beneficiary_management_page', section='donors', view='donor-records') }}">Cancel</a>
+                {% else %}
+                  <button type="reset" class="btn btn-secondary">Clear</button>
+                {% endif %}
               </div>
             </form>
           </div>
 
           <div class="card management-content" data-management-content="donor-records" hidden>
             <button type="button" class="btn btn-secondary btn-sm management-action-back">&larr; Back to donor options</button>
-            <div class="table-toolbar table-toolbar-stacked">
+            <form method="get" action="{{ url_for('donor_beneficiary_management_page') }}" class="table-toolbar table-toolbar-stacked">
+              <input type="hidden" name="section" value="donors">
+              <input type="hidden" name="view" value="donor-records">
               <div class="card-title" style="margin-bottom: 0;">Donor Records &amp; History</div>
               <div class="table-filters" aria-label="Donor filters">
                 <label class="sr-only" for="donor-search">Search donors</label>
-                <input type="search" id="donor-search" class="search-input" placeholder="Search donor name or email...">
+                <input type="search" id="donor-search" name="donor_search" class="search-input"
+                       value="{{ donor_filters.search }}" placeholder="Search donor name or email...">
                 <label class="sr-only" for="donor-sort">Sort donors</label>
-                <select id="donor-sort" class="filter-select">
-                  <option>Latest</option>
-                  <option>Oldest</option>
-                  <option>Name A–Z</option>
+                <select id="donor-sort" name="donor_sort" class="filter-select">
+                  <option value="latest" {% if donor_filters.sort == 'latest' %}selected{% endif %}>Latest</option>
+                  <option value="oldest" {% if donor_filters.sort == 'oldest' %}selected{% endif %}>Oldest</option>
+                  <option value="name_asc" {% if donor_filters.sort == 'name_asc' %}selected{% endif %}>Name A–Z</option>
+                  <option value="name_desc" {% if donor_filters.sort == 'name_desc' %}selected{% endif %}>Name Z–A</option>
                 </select>
-                <button type="button" class="btn btn-secondary btn-sm">Reset</button>
+                <button type="submit" class="btn btn-primary btn-sm">Apply filters</button>
+                <a class="btn btn-secondary btn-sm" href="{{ url_for('donor_beneficiary_management_page', section='donors', view='donor-records') }}">Reset</a>
               </div>
-            </div>
+            </form>
             <div class="table-wrap">
               <table>
                 <thead>
@@ -175,49 +219,47 @@
                   </tr>
                 </thead>
                 <tbody>
-                  <tr>
-                    <td>DNR-001</td>
-                    <td>Tan Wei Ming</td>
-                    <td>weiming@gmail.com<br><small>012-3456789</small></td>
-                    <td>4 Donations (RM 1,250)</td>
-                    <td class="actions-cell">
-                      <button type="button" class="btn btn-sm btn-edit">Update</button>
-                      <button type="button" class="btn btn-sm btn-delete">Delete</button>
-                    </td>
-                  </tr>
-                  <tr>
-                    <td>DNR-002</td>
-                    <td>Nurul Aina Binti Ali</td>
-                    <td>aina.ali@gmail.com<br><small>019-8765432</small></td>
-                    <td>2 Donations (Food &amp; Clothing)</td>
-                    <td class="actions-cell">
-                      <button type="button" class="btn btn-sm btn-edit">Update</button>
-                      <button type="button" class="btn btn-sm btn-delete">Delete</button>
-                    </td>
-                  </tr>
-                  <tr>
-                    <td>DNR-003</td>
-                    <td>Kavitha Subramaniam</td>
-                    <td>kavithaS@gmail.com<br><small>016-2233445</small></td>
-                    <td>6 Donations (RM 3,000)</td>
-                    <td class="actions-cell">
-                      <button type="button" class="btn btn-sm btn-edit">Update</button>
-                      <button type="button" class="btn btn-sm btn-delete">Delete</button>
-                    </td>
-                  </tr>
+                  {% for donor in donors %}
+                    <tr>
+                      <td>DNR-{{ donor.user_id }}</td>
+                      <td>{{ donor.full_name }}<br><small>{{ donor.donor_type }} · {{ donor.address }}</small></td>
+                      <td>{{ donor.email }}<br><small>{{ donor.phone }}</small></td>
+                      <td>{{ donor.donation_count }} donations · RM {{ '{:,.2f}'.format(donor.financial_total) }}</td>
+                      <td class="actions-cell">
+                        <a class="btn btn-sm btn-edit" href="{{ url_for('donor_beneficiary_management_page', section='donors', view='donor-add', edit_donor=donor.user_id) }}">Update</a>
+                        <form method="post" action="{{ url_for('donor_beneficiary_management_page') }}" class="table-inline-form"
+                              onsubmit="return confirm('Delete this donor profile? Donors with donations cannot be deleted.');">
+                          <input type="hidden" name="csrf" value="{{ csrf }}">
+                          <input type="hidden" name="action" value="donor_delete">
+                          <input type="hidden" name="user_id" value="{{ donor.user_id }}">
+                          <input type="hidden" name="section" value="donors">
+                          <input type="hidden" name="view" value="donor-records">
+                          <button type="submit" class="btn btn-sm btn-delete">Delete</button>
+                        </form>
+                      </td>
+                    </tr>
+                  {% else %}
+                    <tr><td colspan="5">{% if records_load_error %}Donor records could not be loaded.{% else %}No donor records found.{% endif %}</td></tr>
+                  {% endfor %}
                 </tbody>
               </table>
             </div>
             <div class="table-pagination">
-              <p class="pagination-summary">Showing 1–10 of 128 entries</p>
+              <p class="pagination-summary">Showing {{ donor_pages.first }}–{{ donor_pages.last }} of {{ donor_pages.total }} entries</p>
               <nav class="pagination" aria-label="Donor record pages">
-                <button type="button" class="page-btn" disabled>Previous</button>
-                <button type="button" class="page-btn active" aria-current="page">1</button>
-                <button type="button" class="page-btn">2</button>
-                <button type="button" class="page-btn">3</button>
-                <span class="pagination-ellipsis" aria-hidden="true">…</span>
-                <button type="button" class="page-btn">13</button>
-                <button type="button" class="page-btn">Next</button>
+                {% if donor_pages.page > 1 %}
+                  <a class="page-btn" href="{{ url_for('donor_beneficiary_management_page', section='donors', view='donor-records', donor_search=donor_filters.search, donor_sort=donor_filters.sort, donor_page=donor_pages.page - 1) }}">Previous</a>
+                {% else %}<button type="button" class="page-btn" disabled>Previous</button>{% endif %}
+                {% for page_number in donor_pages.pages %}
+                  {% if page_number == donor_pages.page %}
+                    <span class="page-btn active" aria-current="page">{{ page_number }}</span>
+                  {% else %}
+                    <a class="page-btn" href="{{ url_for('donor_beneficiary_management_page', section='donors', view='donor-records', donor_search=donor_filters.search, donor_sort=donor_filters.sort, donor_page=page_number) }}">{{ page_number }}</a>
+                  {% endif %}
+                {% endfor %}
+                {% if donor_pages.page < donor_pages.total_pages %}
+                  <a class="page-btn" href="{{ url_for('donor_beneficiary_management_page', section='donors', view='donor-records', donor_search=donor_filters.search, donor_sort=donor_filters.sort, donor_page=donor_pages.page + 1) }}">Next</a>
+                {% else %}<button type="button" class="page-btn" disabled>Next</button>{% endif %}
               </nav>
             </div>
           </div>
@@ -252,67 +294,120 @@
           </section>
           <div class="card management-content" data-management-content="donation-add" hidden>
             <button type="button" class="btn btn-secondary btn-sm management-action-back">&larr; Back to donation options</button>
-            <div class="card-title">Add Donation Record</div>
-            <form>
+            <div class="card-title">{% if editing_donation %}Update Donation Record{% else %}Add Donation Record{% endif %}</div>
+            <form method="post" action="{{ url_for('donor_beneficiary_management_page') }}" enctype="multipart/form-data">
+              <input type="hidden" name="csrf" value="{{ csrf }}">
+              <input type="hidden" name="section" value="donations">
+              <input type="hidden" name="view" value="donation-add">
+              <input type="hidden" name="action" value="{{ 'donation_update' if editing_donation else 'donation_create' }}">
+              {% if editing_donation %}<input type="hidden" name="donation_id" value="{{ editing_donation.donation_id }}">{% endif %}
               <div class="form-grid">
                 <div class="form-group">
-                  <label for="admin-don-donor">Donor Name</label>
-                  <input type="text" id="admin-don-donor" placeholder="Select or enter donor">
-                </div>
-                <div class="form-group">
-                  <label for="admin-don-type">Donation Type</label>
-                  <select id="admin-don-type">
-                    <option>Financial</option>
-                    <option>Non-Financial (Goods/Items)</option>
+                  <label for="admin-don-donor">Donor <span class="required-indicator" aria-hidden="true">*</span></label>
+                  <select id="admin-don-donor" name="donor_id" required>
+                    <option value="">Choose donor</option>
+                    {% for donor in donor_choices %}
+                      <option value="{{ donor.user_id }}" {% if editing_donation and editing_donation.donor_id == donor.user_id %}selected{% endif %}>{{ donor.full_name }} · {{ donor.email }}</option>
+                    {% endfor %}
                   </select>
                 </div>
                 <div class="form-group">
-                  <label for="admin-don-amount">Amount (RM) / Item Details</label>
-                  <input type="text" id="admin-don-amount" placeholder="e.g. RM 500 or 20kg Rice">
+                  <label for="admin-don-type">Donation Type <span class="required-indicator" aria-hidden="true">*</span></label>
+                  <select id="admin-don-type" name="donation_type" required>
+                    <option value="Monetary" {% if not editing_donation or editing_donation.donation_type == 'Monetary' %}selected{% endif %}>Financial</option>
+                    <option value="In kind" {% if editing_donation and editing_donation.donation_type == 'In kind' %}selected{% endif %}>Non-financial (Goods/Items)</option>
+                  </select>
                 </div>
                 <div class="form-group">
-                  <label for="admin-don-date">Donation Date</label>
-                  <input type="date" id="admin-don-date">
+                  <label for="admin-don-campaign">Destination</label>
+                  <select id="admin-don-campaign" name="campaign_id">
+                    <option value="organization" {% if not editing_donation or not editing_donation.campaign_id %}selected{% endif %}>Organization general fund</option>
+                    {% for campaign in campaigns %}
+                      <option value="{{ campaign.campaign_id }}" {% if editing_donation and editing_donation.campaign_id == campaign.campaign_id %}selected{% endif %}>{{ campaign.campaign_name }} ({{ campaign.status }})</option>
+                    {% endfor %}
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="admin-don-date">Donation Date <span class="required-indicator" aria-hidden="true">*</span></label>
+                  <input type="date" id="admin-don-date" name="donation_date" value="{{ editing_donation.donation_date if editing_donation else today }}" max="{{ today }}" required>
+                </div>
+                <div class="form-group" id="admin-don-amount-field">
+                  <label for="admin-don-amount">Amount (RM) <span class="required-indicator" aria-hidden="true">*</span></label>
+                  <input type="number" id="admin-don-amount" name="amount" min="0.01" max="9999999999.99" step="0.01" value="{{ editing_donation.amount if editing_donation and editing_donation.amount is not none else '' }}" placeholder="e.g. 500.00">
+                </div>
+                <div class="form-group full-width" id="admin-don-items-field" hidden>
+                  <label for="admin-don-items">Item details <span class="required-indicator" aria-hidden="true">*</span></label>
+                  <textarea id="admin-don-items" name="item_description" maxlength="255" placeholder="e.g. 20 kg rice">{{ editing_donation.item_description if editing_donation else '' }}</textarea>
+                </div>
+                <div class="form-group">
+                  <label for="admin-don-status">Verification status <span class="required-indicator" aria-hidden="true">*</span></label>
+                  <select id="admin-don-status" name="status" required>
+                    {% for status in ['Pending', 'Verified', 'Rejected'] %}
+                      <option value="{{ status }}" {% if editing_donation and editing_donation.status == status or not editing_donation and status == 'Pending' %}selected{% endif %}>{{ 'Pending Verification' if status == 'Pending' else status }}</option>
+                    {% endfor %}
+                  </select>
+                </div>
+                <div class="form-group full-width">
+                  <label for="admin-don-notes">Notes <span class="field-optional">(optional)</span></label>
+                  <textarea id="admin-don-notes" name="notes" maxlength="2000">{{ editing_donation.notes if editing_donation and editing_donation.notes else '' }}</textarea>
+                </div>
+                <div class="form-group full-width" id="admin-don-receipt-field">
+                  <label for="admin-don-receipt">Receipt (PDF) <span class="field-optional">(optional)</span></label>
+                  <input type="file" id="admin-don-receipt" name="receipt" accept=".pdf,application/pdf">
+                  {% if editing_donation and editing_donation.receipt_file_name %}
+                    <span class="field-optional">Current receipt: {{ editing_donation.receipt_file_name }}. Up to 10 MB; uploading a file replaces it, leaving blank keeps it.</span>
+                  {% else %}
+                    <span class="field-optional">Up to 10 MB. Upload a PDF receipt.</span>
+                  {% endif %}
                 </div>
               </div>
               <div class="form-actions">
-                <button type="submit" class="btn btn-primary">Record Donation</button>
-                <button type="reset" class="btn btn-secondary">Clear</button>
+                <button type="submit" class="btn btn-primary">{{ 'Save Changes' if editing_donation else 'Record Donation' }}</button>
+                {% if editing_donation %}
+                  <a class="btn btn-secondary" href="{{ url_for('donor_beneficiary_management_page', section='donations', view='donation-records') }}">Cancel</a>
+                {% else %}
+                  <button type="reset" class="btn btn-secondary">Clear</button>
+                {% endif %}
               </div>
             </form>
           </div>
 
           <div class="card management-content" data-management-content="donation-records" hidden>
             <button type="button" class="btn btn-secondary btn-sm management-action-back">&larr; Back to donation options</button>
-            <div class="table-toolbar table-toolbar-stacked">
+            <form method="get" action="{{ url_for('donor_beneficiary_management_page') }}" class="table-toolbar table-toolbar-stacked">
+              <input type="hidden" name="section" value="donations">
+              <input type="hidden" name="view" value="donation-records">
               <div class="card-title" style="margin-bottom: 0;">All Donation Records</div>
               <div class="table-filters" aria-label="Donation filters">
                 <label class="sr-only" for="donation-search">Search donations</label>
-                <input type="search" id="donation-search" class="search-input" placeholder="Search donation ID or donor...">
+                <input type="search" id="donation-search" name="donation_search" class="search-input"
+                       value="{{ donation_filters.search }}" placeholder="Search donation ID, donor, or campaign...">
                 <label class="sr-only" for="donation-type-filter">Donation type</label>
-                <select id="donation-type-filter" class="filter-select">
+                <select id="donation-type-filter" name="donation_type" class="filter-select">
                   <option value="">All types</option>
-                  <option>Financial</option>
-                  <option>Non-Financial</option>
+                  <option value="Monetary" {% if donation_filters.type == 'Monetary' %}selected{% endif %}>Financial</option>
+                  <option value="In kind" {% if donation_filters.type == 'In kind' %}selected{% endif %}>Non-Financial</option>
                 </select>
                 <label class="sr-only" for="donation-status-filter">Donation status</label>
-                <select id="donation-status-filter" class="filter-select">
+                <select id="donation-status-filter" name="donation_status" class="filter-select">
                   <option value="">All statuses</option>
-                  <option>Verified</option>
-                  <option>Pending</option>
+                  {% for status in ['Pending', 'Verified', 'Rejected'] %}
+                    <option value="{{ status }}" {% if donation_filters.status == status %}selected{% endif %}>{{ 'Pending Verification' if status == 'Pending' else status }}</option>
+                  {% endfor %}
                 </select>
                 <label class="sr-only" for="donation-date-from">From date</label>
-                <input type="date" id="donation-date-from" class="filter-date" aria-label="From date">
+                <input type="date" id="donation-date-from" name="donation_date_from" class="filter-date" value="{{ donation_filters.date_from }}" aria-label="From date">
                 <label class="sr-only" for="donation-date-to">To date</label>
-                <input type="date" id="donation-date-to" class="filter-date" aria-label="To date">
+                <input type="date" id="donation-date-to" name="donation_date_to" class="filter-date" value="{{ donation_filters.date_to }}" aria-label="To date">
                 <label class="sr-only" for="donation-sort">Sort donations</label>
-                <select id="donation-sort" class="filter-select">
-                  <option>Latest</option>
-                  <option>Oldest</option>
+                <select id="donation-sort" name="donation_sort" class="filter-select">
+                  <option value="latest" {% if donation_filters.sort == 'latest' %}selected{% endif %}>Latest</option>
+                  <option value="oldest" {% if donation_filters.sort == 'oldest' %}selected{% endif %}>Oldest</option>
                 </select>
-                <button type="button" class="btn btn-secondary btn-sm">Reset</button>
+                <button type="submit" class="btn btn-primary btn-sm">Apply filters</button>
+                <a class="btn btn-secondary btn-sm" href="{{ url_for('donor_beneficiary_management_page', section='donations', view='donation-records') }}">Reset</a>
               </div>
-            </div>
+            </form>
             <div class="table-wrap">
               <table>
                 <thead>
@@ -327,43 +422,49 @@
                   </tr>
                 </thead>
                 <tbody>
-                  <tr>
-                    <td>DON-1042</td>
-                    <td>Tan Wei Ming</td>
-                    <td><span class="badge badge-blue">Financial</span></td>
-                    <td>RM 500.00</td>
-                    <td>2026-11-18</td>
-                    <td><span class="badge badge-green">Verified</span></td>
-                    <td class="actions-cell">
-                      <button type="button" class="btn btn-sm btn-edit">Update</button>
-                      <button type="button" class="btn btn-sm btn-delete">Delete</button>
-                    </td>
-                  </tr>
-                  <tr>
-                    <td>DON-1043</td>
-                    <td>Nurul Aina Binti Ali</td>
-                    <td><span class="badge badge-yellow">Non-Financial</span></td>
-                    <td>15 Boxes Dry Food</td>
-                    <td>2026-11-19</td>
-                    <td><span class="badge badge-yellow">Pending</span></td>
-                    <td class="actions-cell">
-                      <button type="button" class="btn btn-sm btn-edit">Update</button>
-                      <button type="button" class="btn btn-sm btn-delete">Delete</button>
-                    </td>
-                  </tr>
+                  {% for donation in donations %}
+                    <tr>
+                      <td>DON-{{ donation.donation_id }}</td>
+                      <td>{{ donation.donor_name }}</td>
+                      <td><span class="badge {% if donation.donation_type == 'Monetary' %}badge-blue{% else %}badge-yellow{% endif %}">{{ 'Financial' if donation.donation_type == 'Monetary' else 'Non-Financial' }}</span></td>
+                      <td>{% if donation.donation_type == 'Monetary' %}RM {{ '{:,.2f}'.format(donation.amount) }}{% else %}{{ donation.item_description }}{% endif %}<br><small>{{ donation.campaign_name }}</small></td>
+                      <td>{{ donation.donation_date }}</td>
+                      <td><span class="badge {% if donation.status == 'Verified' %}badge-green{% elif donation.status == 'Rejected' %}badge-red{% else %}badge-yellow{% endif %}">{{ 'Pending Verification' if donation.status == 'Pending' else donation.status }}</span></td>
+                      <td class="actions-cell">
+                        {% if donation.receipt_file_name %}<a class="btn btn-sm btn-secondary" href="{{ url_for('download_donation_receipt', donation_id=donation.donation_id) }}">Receipt</a>{% endif %}
+                        <a class="btn btn-sm btn-edit" href="{{ url_for('donor_beneficiary_management_page', section='donations', view='donation-add', edit_donation=donation.donation_id) }}">Update</a>
+                        <form method="post" action="{{ url_for('donor_beneficiary_management_page') }}" class="table-inline-form" onsubmit="return confirm('Delete this donation and its receipt?');">
+                          <input type="hidden" name="csrf" value="{{ csrf }}">
+                          <input type="hidden" name="action" value="donation_delete">
+                          <input type="hidden" name="donation_id" value="{{ donation.donation_id }}">
+                          <input type="hidden" name="section" value="donations">
+                          <input type="hidden" name="view" value="donation-records">
+                          <button type="submit" class="btn btn-sm btn-delete">Delete</button>
+                        </form>
+                      </td>
+                    </tr>
+                  {% else %}
+                    <tr><td colspan="7">{% if records_load_error %}Donation records could not be loaded.{% else %}No donation records match these filters.{% endif %}</td></tr>
+                  {% endfor %}
                 </tbody>
               </table>
             </div>
             <div class="table-pagination">
-              <p class="pagination-summary">Showing 1–10 of 246 entries</p>
+              <p class="pagination-summary">Showing {{ donation_pages.first }}–{{ donation_pages.last }} of {{ donation_pages.total }} entries</p>
               <nav class="pagination" aria-label="Donation record pages">
-                <button type="button" class="page-btn" disabled>Previous</button>
-                <button type="button" class="page-btn active" aria-current="page">1</button>
-                <button type="button" class="page-btn">2</button>
-                <button type="button" class="page-btn">3</button>
-                <span class="pagination-ellipsis" aria-hidden="true">…</span>
-                <button type="button" class="page-btn">25</button>
-                <button type="button" class="page-btn">Next</button>
+                {% if donation_pages.page > 1 %}
+                  <a class="page-btn" href="{{ url_for('donor_beneficiary_management_page', section='donations', view='donation-records', donation_search=donation_filters.search, donation_type=donation_filters.type, donation_status=donation_filters.status, donation_date_from=donation_filters.date_from, donation_date_to=donation_filters.date_to, donation_sort=donation_filters.sort, donation_page=donation_pages.page - 1) }}">Previous</a>
+                {% else %}<button type="button" class="page-btn" disabled>Previous</button>{% endif %}
+                {% for page_number in donation_pages.pages %}
+                  {% if page_number == donation_pages.page %}
+                    <span class="page-btn active" aria-current="page">{{ page_number }}</span>
+                  {% else %}
+                    <a class="page-btn" href="{{ url_for('donor_beneficiary_management_page', section='donations', view='donation-records', donation_search=donation_filters.search, donation_type=donation_filters.type, donation_status=donation_filters.status, donation_date_from=donation_filters.date_from, donation_date_to=donation_filters.date_to, donation_sort=donation_filters.sort, donation_page=page_number) }}">{{ page_number }}</a>
+                  {% endif %}
+                {% endfor %}
+                {% if donation_pages.page < donation_pages.total_pages %}
+                  <a class="page-btn" href="{{ url_for('donor_beneficiary_management_page', section='donations', view='donation-records', donation_search=donation_filters.search, donation_type=donation_filters.type, donation_status=donation_filters.status, donation_date_from=donation_filters.date_from, donation_date_to=donation_filters.date_to, donation_sort=donation_filters.sort, donation_page=donation_pages.page + 1) }}">Next</a>
+                {% else %}<button type="button" class="page-btn" disabled>Next</button>{% endif %}
               </nav>
             </div>
           </div>
@@ -398,60 +499,79 @@
           </section>
           <div class="card management-content" data-management-content="beneficiary-add" hidden>
             <button type="button" class="btn btn-secondary btn-sm management-action-back">&larr; Back to beneficiary options</button>
-            <div class="card-title">Register Beneficiary Record</div>
-            <form>
+            <div class="card-title">{% if editing_beneficiary %}Update Beneficiary Record{% else %}Register Beneficiary Record{% endif %}</div>
+            <form method="post" action="{{ url_for('donor_beneficiary_management_page') }}">
+              <input type="hidden" name="csrf" value="{{ csrf }}">
+              <input type="hidden" name="section" value="beneficiaries">
+              <input type="hidden" name="view" value="beneficiary-add">
+              <input type="hidden" name="action" value="{{ 'beneficiary_update' if editing_beneficiary else 'beneficiary_create' }}">
+              <div class="form-grid">
+                <div class="form-group full-width">
+                  <label for="ben-user">User account <span class="required-indicator" aria-hidden="true">*</span></label>
+                  <select id="ben-user" name="user_id" required {% if editing_beneficiary %}disabled{% endif %}>
+                    <option value="">Choose an active user</option>
+                    {% for user in users_for_beneficiary %}
+                      <option value="{{ user.user_id }}" {% if editing_beneficiary and editing_beneficiary.user_id == user.user_id %}selected{% endif %}>{{ user.full_name }} · {{ user.email }} · {{ user.phone }}</option>
+                    {% endfor %}
+                  </select>
+                  {% if editing_beneficiary %}
+                    <input type="hidden" name="user_id" value="{{ editing_beneficiary.user_id }}">
+                    <span class="field-optional">Beneficiary identity is linked to this user account and cannot be changed here.</span>
+                  {% endif %}
+                </div>
+              </div>
               <div class="form-grid">
                 <div class="form-group">
-                  <label for="ben-name">Beneficiary Full Name</label>
-                  <input type="text" id="ben-name" placeholder="e.g. Ahmad Bin Ismail">
+                  <label for="ben-household">Household Size <span class="required-indicator" aria-hidden="true">*</span></label>
+                  <input type="number" id="ben-household" name="household_size" min="1" max="2147483647" value="{{ editing_beneficiary.household_size if editing_beneficiary else '' }}" placeholder="e.g. 5" required>
                 </div>
                 <div class="form-group">
-                  <label for="ben-contact">Contact Number</label>
-                  <input type="tel" id="ben-contact" placeholder="e.g. 011-23456789">
-                </div>
-                <div class="form-group">
-                  <label for="ben-household">Household Size</label>
-                  <input type="number" id="ben-household" min="1" placeholder="e.g. 5">
-                </div>
-                <div class="form-group">
-                  <label for="ben-income">Monthly Household Income (RM)</label>
-                  <input type="number" id="ben-income" min="0" placeholder="e.g. 1600">
+                  <label for="ben-income">Monthly Household Income (RM) <span class="required-indicator" aria-hidden="true">*</span></label>
+                  <input type="number" id="ben-income" name="income" min="0" max="99999999.99" step="0.01" value="{{ editing_beneficiary.income if editing_beneficiary else '' }}" placeholder="e.g. 1600.00" required>
                 </div>
                 <div class="form-group full-width">
-                  <label for="ben-needs">Assistance Requirements</label>
-                  <textarea id="ben-needs" placeholder="Describe required food, clothing, medical, or financial assistance..."></textarea>
+                  <label for="ben-needs">Assistance Requirements <span class="required-indicator" aria-hidden="true">*</span></label>
+                  <textarea id="ben-needs" name="needs" maxlength="500" required placeholder="Describe required food, clothing, medical, or financial assistance...">{{ editing_beneficiary.needs if editing_beneficiary else '' }}</textarea>
                 </div>
               </div>
               <div class="form-actions">
-                <button type="submit" class="btn btn-primary">Register Beneficiary</button>
-                <button type="reset" class="btn btn-secondary">Clear</button>
+                <button type="submit" class="btn btn-primary">{{ 'Save Changes' if editing_beneficiary else 'Register Beneficiary' }}</button>
+                {% if editing_beneficiary %}
+                  <a class="btn btn-secondary" href="{{ url_for('donor_beneficiary_management_page', section='beneficiaries', view='beneficiary-records') }}">Cancel</a>
+                {% else %}
+                  <button type="reset" class="btn btn-secondary">Clear</button>
+                {% endif %}
               </div>
             </form>
           </div>
 
           <div class="card management-content" data-management-content="beneficiary-records" hidden>
             <button type="button" class="btn btn-secondary btn-sm management-action-back">&larr; Back to beneficiary options</button>
-            <div class="table-toolbar table-toolbar-stacked">
+            <form method="get" action="{{ url_for('donor_beneficiary_management_page') }}" class="table-toolbar table-toolbar-stacked">
+              <input type="hidden" name="section" value="beneficiaries">
+              <input type="hidden" name="view" value="beneficiary-records">
               <div class="card-title" style="margin-bottom: 0;">Registered Beneficiaries</div>
               <div class="table-filters" aria-label="Beneficiary filters">
                 <label class="sr-only" for="beneficiary-search">Search beneficiaries</label>
-                <input type="search" id="beneficiary-search" class="search-input" placeholder="Search beneficiary...">
+                <input type="search" id="beneficiary-search" name="beneficiary_search" class="search-input" value="{{ beneficiary_filters.search }}" placeholder="Search beneficiary...">
                 <label class="sr-only" for="beneficiary-status-filter">Assessment status</label>
-                <select id="beneficiary-status-filter" class="filter-select">
+                <select id="beneficiary-status-filter" name="beneficiary_status" class="filter-select">
                   <option value="">All assessment statuses</option>
-                  <option>Eligible</option>
-                  <option>Not Eligible</option>
-                  <option>Pending Review</option>
+                  {% for status in ['Pending', 'Eligible', 'Not Eligible'] %}
+                    <option value="{{ status }}" {% if beneficiary_filters.status == status %}selected{% endif %}>{{ 'Pending Review' if status == 'Pending' else status }}</option>
+                  {% endfor %}
                 </select>
                 <label class="sr-only" for="beneficiary-sort">Sort beneficiaries</label>
-                <select id="beneficiary-sort" class="filter-select">
-                  <option>Latest</option>
-                  <option>Name A–Z</option>
-                  <option>Name Z–A</option>
+                <select id="beneficiary-sort" name="beneficiary_sort" class="filter-select">
+                  <option value="latest" {% if beneficiary_filters.sort == 'latest' %}selected{% endif %}>Latest</option>
+                  <option value="oldest" {% if beneficiary_filters.sort == 'oldest' %}selected{% endif %}>Oldest</option>
+                  <option value="name_asc" {% if beneficiary_filters.sort == 'name_asc' %}selected{% endif %}>Name A–Z</option>
+                  <option value="name_desc" {% if beneficiary_filters.sort == 'name_desc' %}selected{% endif %}>Name Z–A</option>
                 </select>
-                <button type="button" class="btn btn-secondary btn-sm">Reset</button>
+                <button type="submit" class="btn btn-primary btn-sm">Apply filters</button>
+                <a class="btn btn-secondary btn-sm" href="{{ url_for('donor_beneficiary_management_page', section='beneficiaries', view='beneficiary-records') }}">Reset</a>
               </div>
-            </div>
+            </form>
             <div class="table-wrap">
               <table>
                 <thead>
@@ -464,39 +584,46 @@
                   </tr>
                 </thead>
                 <tbody>
-                  <tr>
-                    <td>BEN-201</td>
-                    <td>Ahmad Bin Ismail<br><small>011-23456789</small></td>
-                    <td>5 Members &middot; RM 1,600/mo</td>
-                    <td>Monthly food basket &amp; school supplies</td>
-                    <td class="actions-cell">
-                      <button type="button" class="btn btn-sm btn-edit">Update</button>
-                      <button type="button" class="btn btn-sm btn-delete">Delete</button>
-                    </td>
-                  </tr>
-                  <tr>
-                    <td>BEN-202</td>
-                    <td>Lim Mei Ling<br><small>014-9988776</small></td>
-                    <td>3 Members &middot; RM 1,200/mo</td>
-                    <td>Financial support for medical bills</td>
-                    <td class="actions-cell">
-                      <button type="button" class="btn btn-sm btn-edit">Update</button>
-                      <button type="button" class="btn btn-sm btn-delete">Delete</button>
-                    </td>
-                  </tr>
+                  {% for beneficiary in beneficiaries %}
+                    <tr>
+                      <td>BEN-{{ beneficiary.user_id }}</td>
+                      <td>{{ beneficiary.full_name }}<br><small>{{ beneficiary.email }} · {{ beneficiary.phone }}</small></td>
+                      <td>{{ beneficiary.household_size }} Members · RM {{ '{:,.2f}'.format(beneficiary.income) }}/mo</td>
+                      <td>{{ beneficiary.needs }}</td>
+                      <td class="actions-cell">
+                        <a class="btn btn-sm btn-edit" href="{{ url_for('donor_beneficiary_management_page', section='beneficiaries', view='beneficiary-add', edit_beneficiary=beneficiary.user_id) }}">Update</a>
+                        <form method="post" action="{{ url_for('donor_beneficiary_management_page') }}" class="table-inline-form" onsubmit="return confirm('Delete this beneficiary profile?');">
+                          <input type="hidden" name="csrf" value="{{ csrf }}">
+                          <input type="hidden" name="action" value="beneficiary_delete">
+                          <input type="hidden" name="user_id" value="{{ beneficiary.user_id }}">
+                          <input type="hidden" name="section" value="beneficiaries">
+                          <input type="hidden" name="view" value="beneficiary-records">
+                          <button type="submit" class="btn btn-sm btn-delete">Delete</button>
+                        </form>
+                      </td>
+                    </tr>
+                  {% else %}
+                    <tr><td colspan="5">{% if records_load_error %}Beneficiary records could not be loaded.{% else %}No beneficiary records match these filters.{% endif %}</td></tr>
+                  {% endfor %}
                 </tbody>
               </table>
             </div>
             <div class="table-pagination">
-              <p class="pagination-summary">Showing 1–10 of 64 entries</p>
+              <p class="pagination-summary">Showing {{ beneficiary_pages.first }}–{{ beneficiary_pages.last }} of {{ beneficiary_pages.total }} entries</p>
               <nav class="pagination" aria-label="Beneficiary record pages">
-                <button type="button" class="page-btn" disabled>Previous</button>
-                <button type="button" class="page-btn active" aria-current="page">1</button>
-                <button type="button" class="page-btn">2</button>
-                <button type="button" class="page-btn">3</button>
-                <span class="pagination-ellipsis" aria-hidden="true">…</span>
-                <button type="button" class="page-btn">7</button>
-                <button type="button" class="page-btn">Next</button>
+                {% if beneficiary_pages.page > 1 %}
+                  <a class="page-btn" href="{{ url_for('donor_beneficiary_management_page', section='beneficiaries', view='beneficiary-records', beneficiary_search=beneficiary_filters.search, beneficiary_status=beneficiary_filters.status, beneficiary_sort=beneficiary_filters.sort, beneficiary_page=beneficiary_pages.page - 1) }}">Previous</a>
+                {% else %}<button type="button" class="page-btn" disabled>Previous</button>{% endif %}
+                {% for page_number in beneficiary_pages.pages %}
+                  {% if page_number == beneficiary_pages.page %}
+                    <span class="page-btn active" aria-current="page">{{ page_number }}</span>
+                  {% else %}
+                    <a class="page-btn" href="{{ url_for('donor_beneficiary_management_page', section='beneficiaries', view='beneficiary-records', beneficiary_search=beneficiary_filters.search, beneficiary_status=beneficiary_filters.status, beneficiary_sort=beneficiary_filters.sort, beneficiary_page=page_number) }}">{{ page_number }}</a>
+                  {% endif %}
+                {% endfor %}
+                {% if beneficiary_pages.page < beneficiary_pages.total_pages %}
+                  <a class="page-btn" href="{{ url_for('donor_beneficiary_management_page', section='beneficiaries', view='beneficiary-records', beneficiary_search=beneficiary_filters.search, beneficiary_status=beneficiary_filters.status, beneficiary_sort=beneficiary_filters.sort, beneficiary_page=beneficiary_pages.page + 1) }}">Next</a>
+                {% else %}<button type="button" class="page-btn" disabled>Next</button>{% endif %}
               </nav>
             </div>
           </div>
@@ -506,7 +633,7 @@
         <div class="tab-panel management-panel" id="panel-eligibility" hidden>
           <button type="button" class="btn btn-secondary btn-sm management-back">&larr; Back to management options</button>
           <div class="card">
-            <div class="card-title">Predefined Eligibility Criteria</div>
+            <div class="card-title">Eligibility Criteria</div>
             <ul class="criteria-list">
               <li><strong>Income Threshold:</strong> Monthly household income below RM 2,500 (B40 category).</li>
               <li><strong>Household Dependency:</strong> Priority given to households with 3 or more dependents, elderly members, or single parents.</li>
@@ -515,26 +642,31 @@
           </div>
 
           <div class="card">
-            <div class="table-toolbar table-toolbar-stacked">
+            <form method="get" action="{{ url_for('donor_beneficiary_management_page') }}" class="table-toolbar table-toolbar-stacked">
+              <input type="hidden" name="section" value="eligibility">
+              <input type="hidden" name="view" value="eligibility">
               <div class="card-title" style="margin-bottom: 0;">Applicant Eligibility Evaluation</div>
               <div class="table-filters" aria-label="Eligibility assessment filters">
                 <label class="sr-only" for="eligibility-search">Search applicants</label>
-                <input type="search" id="eligibility-search" class="search-input" placeholder="Search applicant or ID...">
+                <input type="search" id="eligibility-search" name="eligibility_search" class="search-input" value="{{ eligibility_filters.search }}" placeholder="Search applicant or ID...">
                 <label class="sr-only" for="eligibility-status-filter">Assessment result</label>
-                <select id="eligibility-status-filter" class="filter-select">
+                <select id="eligibility-status-filter" name="eligibility_status" class="filter-select">
                   <option value="">All results</option>
-                  <option>Eligible</option>
-                  <option>Not Eligible</option>
-                  <option>Pending Review</option>
+                  {% for status in ['Pending', 'Eligible', 'Not Eligible'] %}
+                    <option value="{{ status }}" {% if eligibility_filters.status == status %}selected{% endif %}>{{ 'Pending Review' if status == 'Pending' else status }}</option>
+                  {% endfor %}
                 </select>
                 <label class="sr-only" for="eligibility-sort">Sort assessments</label>
-                <select id="eligibility-sort" class="filter-select">
-                  <option>Latest</option>
-                  <option>Oldest</option>
+                <select id="eligibility-sort" name="eligibility_sort" class="filter-select">
+                  <option value="latest" {% if eligibility_filters.sort == 'latest' %}selected{% endif %}>Latest</option>
+                  <option value="oldest" {% if eligibility_filters.sort == 'oldest' %}selected{% endif %}>Oldest</option>
+                  <option value="name_asc" {% if eligibility_filters.sort == 'name_asc' %}selected{% endif %}>Name A–Z</option>
+                  <option value="name_desc" {% if eligibility_filters.sort == 'name_desc' %}selected{% endif %}>Name Z–A</option>
                 </select>
-                <button type="button" class="btn btn-secondary btn-sm">Reset</button>
+                <button type="submit" class="btn btn-primary btn-sm">Apply filters</button>
+                <a class="btn btn-secondary btn-sm" href="{{ url_for('donor_beneficiary_management_page', section='eligibility', view='eligibility') }}">Reset</a>
               </div>
-            </div>
+            </form>
             <div class="table-wrap">
               <table>
                 <thead>
@@ -543,48 +675,63 @@
                     <th>Name</th>
                     <th>Monthly Income</th>
                     <th>Dependents</th>
-                    <th>Documents</th>
+                    <th>Assistance Needs</th>
                     <th>Assessment Result</th>
                     <th>Action</th>
                   </tr>
                 </thead>
                 <tbody>
-                  <tr>
-                    <td>BEN-201</td>
-                    <td>Ahmad Bin Ismail</td>
-                    <td>RM 1,600</td>
-                    <td>4</td>
-                    <td>Verified</td>
-                    <td><span class="badge badge-green">Eligible</span></td>
-                    <td><button type="button" class="btn btn-sm btn-edit">Re-evaluate</button></td>
-                  </tr>
-                  <tr>
-                    <td>BEN-203</td>
-                    <td>Daniel Chong</td>
-                    <td>RM 3,400</td>
-                    <td>1</td>
-                    <td>Verified</td>
-                    <td><span class="badge badge-red">Not Eligible</span></td>
-                    <td><button type="button" class="btn btn-sm btn-edit">Re-evaluate</button></td>
-                  </tr>
-                  <tr>
-                    <td>BEN-204</td>
-                    <td>Siti Rahmah</td>
-                    <td>RM 1,850</td>
-                    <td>3</td>
-                    <td>Pending Check</td>
-                    <td><span class="badge badge-yellow">Pending Review</span></td>
-                    <td><button type="button" class="btn btn-sm btn-primary">Assess</button></td>
-                  </tr>
+                  {% for beneficiary in eligibility_records %}
+                    <tr>
+                      <td>BEN-{{ beneficiary.user_id }}</td>
+                      <td>{{ beneficiary.full_name }}<br><small>{{ beneficiary.phone }}</small></td>
+                      <td>RM {{ '{:,.2f}'.format(beneficiary.income) }}</td>
+                      <td>{{ beneficiary.household_size }}</td>
+                      <td>{{ beneficiary.needs }}</td>
+                      <td>
+                        <span class="badge {% if beneficiary.eligibility_status == 'Eligible' %}badge-green{% elif beneficiary.eligibility_status == 'Not Eligible' %}badge-red{% else %}badge-yellow{% endif %}">
+                          {{ 'Pending Review' if beneficiary.eligibility_status == 'Pending' else beneficiary.eligibility_status }}
+                        </span>
+                      </td>
+                      <td>
+                        <form method="post" action="{{ url_for('donor_beneficiary_management_page') }}" class="eligibility-action-form">
+                          <input type="hidden" name="csrf" value="{{ csrf }}">
+                          <input type="hidden" name="action" value="beneficiary_assess">
+                          <input type="hidden" name="user_id" value="{{ beneficiary.user_id }}">
+                          <input type="hidden" name="section" value="eligibility">
+                          <input type="hidden" name="view" value="eligibility">
+                          <label class="sr-only" for="eligibility-result-{{ beneficiary.user_id }}">Assessment result for {{ beneficiary.full_name }}</label>
+                          <select id="eligibility-result-{{ beneficiary.user_id }}" name="eligibility_status" class="filter-select">
+                            {% for status in ['Pending', 'Eligible', 'Not Eligible'] %}
+                              <option value="{{ status }}" {% if beneficiary.eligibility_status == status %}selected{% endif %}>{{ 'Pending Review' if status == 'Pending' else status }}</option>
+                            {% endfor %}
+                          </select>
+                          <button type="submit" class="btn btn-sm btn-edit">Save</button>
+                        </form>
+                      </td>
+                    </tr>
+                  {% else %}
+                    <tr><td colspan="7">{% if records_load_error %}Eligibility assessments could not be loaded.{% else %}No beneficiary assessment records match these filters.{% endif %}</td></tr>
+                  {% endfor %}
                 </tbody>
               </table>
             </div>
             <div class="table-pagination">
-              <p class="pagination-summary">Showing 1–9 of 9 entries</p>
+              <p class="pagination-summary">Showing {{ eligibility_pages.first }}–{{ eligibility_pages.last }} of {{ eligibility_pages.total }} entries</p>
               <nav class="pagination" aria-label="Eligibility assessment pages">
-                <button type="button" class="page-btn" disabled>Previous</button>
-                <button type="button" class="page-btn active" aria-current="page">1</button>
-                <button type="button" class="page-btn" disabled>Next</button>
+                {% if eligibility_pages.page > 1 %}
+                  <a class="page-btn" href="{{ url_for('donor_beneficiary_management_page', section='eligibility', view='eligibility', eligibility_search=eligibility_filters.search, eligibility_status=eligibility_filters.status, eligibility_sort=eligibility_filters.sort, eligibility_page=eligibility_pages.page - 1) }}">Previous</a>
+                {% else %}<button type="button" class="page-btn" disabled>Previous</button>{% endif %}
+                {% for page_number in eligibility_pages.pages %}
+                  {% if page_number == eligibility_pages.page %}
+                    <span class="page-btn active" aria-current="page">{{ page_number }}</span>
+                  {% else %}
+                    <a class="page-btn" href="{{ url_for('donor_beneficiary_management_page', section='eligibility', view='eligibility', eligibility_search=eligibility_filters.search, eligibility_status=eligibility_filters.status, eligibility_sort=eligibility_filters.sort, eligibility_page=page_number) }}">{{ page_number }}</a>
+                  {% endif %}
+                {% endfor %}
+                {% if eligibility_pages.page < eligibility_pages.total_pages %}
+                  <a class="page-btn" href="{{ url_for('donor_beneficiary_management_page', section='eligibility', view='eligibility', eligibility_search=eligibility_filters.search, eligibility_status=eligibility_filters.status, eligibility_sort=eligibility_filters.sort, eligibility_page=eligibility_pages.page + 1) }}">Next</a>
+                {% else %}<button type="button" class="page-btn" disabled>Next</button>{% endif %}
               </nav>
             </div>
           </div>
@@ -595,12 +742,13 @@
   <script>
     (() => {
       const selection = document.getElementById("management-selection");
-      const feedback = document.getElementById("management-preview-feedback");
       const choices = Array.from(document.querySelectorAll("[data-management-target]"));
       const panels = Array.from(document.querySelectorAll(".management-panel"));
       const actionChoices = Array.from(
         document.querySelectorAll("[data-management-action-target]")
       );
+      const currentSection = document.querySelector(".main-content").dataset.currentSection;
+      const currentView = document.querySelector(".main-content").dataset.currentView;
 
       const showSelection = () => {
         panels.forEach((panel) => {
@@ -671,14 +819,60 @@
         });
       });
 
-      document.querySelectorAll(".management-panel form").forEach((form) => {
-        form.addEventListener("submit", (event) => {
-          event.preventDefault();
-          feedback.textContent = "This UI preview does not save changes yet.";
-          feedback.hidden = false;
-          feedback.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      const donationType = document.getElementById("admin-don-type");
+      if (donationType) {
+        const amountField = document.getElementById("admin-don-amount-field");
+        const amountInput = document.getElementById("admin-don-amount");
+        const itemsField = document.getElementById("admin-don-items-field");
+        const itemsInput = document.getElementById("admin-don-items");
+        const receiptField = document.getElementById("admin-don-receipt-field");
+        const receiptInput = document.getElementById("admin-don-receipt");
+        const updateDonationTypeFields = () => {
+          const isMonetary = donationType.value === "Monetary";
+          amountField.hidden = !isMonetary;
+          amountInput.required = isMonetary;
+          amountInput.disabled = !isMonetary;
+          itemsField.hidden = isMonetary;
+          itemsInput.required = !isMonetary;
+          itemsInput.disabled = isMonetary;
+          receiptField.hidden = !isMonetary;
+          receiptInput.disabled = !isMonetary;
+        };
+        donationType.addEventListener("change", updateDonationTypeFields);
+        updateDonationTypeFields();
+      }
+
+      if (currentSection) {
+        const targetPanel = document.getElementById(`panel-${currentSection}`);
+        if (targetPanel) {
+          selection.hidden = true;
+          panels.forEach((panel) => {
+            panel.hidden = panel !== targetPanel;
+          });
+          const actionStage = targetPanel.querySelector(".management-action-stage");
+          if (actionStage) {
+            const selectedContent = targetPanel.querySelector(
+              `[data-management-content="${currentView}"]`
+            );
+            actionStage.hidden = Boolean(selectedContent);
+            targetPanel.querySelectorAll(".management-content").forEach((content) => {
+              content.hidden = content !== selectedContent;
+            });
+            if (selectedContent) {
+              selectedContent.scrollIntoView({ behavior: "auto", block: "start" });
+            } else {
+              actionStage.querySelector("h3").focus({ preventScroll: true });
+            }
+          } else {
+            targetPanel.querySelector(".management-back").focus({ preventScroll: true });
+          }
+        }
+      } else {
+        panels.forEach((panel) => {
+          panel.hidden = true;
         });
-      });
+        selection.hidden = false;
+      }
     })();
   </script>
 </body>

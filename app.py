@@ -1,13 +1,14 @@
 import os
 import re
 import unicodedata
+from io import BytesIO
 from decimal import Decimal, InvalidOperation
 from datetime import date, datetime, timezone
 from functools import wraps
 from uuid import UUID
 
 from dotenv import load_dotenv
-from flask import Flask, render_template, request, redirect, url_for, flash, session
+from flask import Flask, render_template, request, redirect, url_for, flash, session, send_file
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
@@ -209,6 +210,17 @@ def init_db():
                 address VARCHAR(255) NOT NULL,
                 CONSTRAINT donors_address_check
                     CHECK (length(trim(address)) > 0)
+            )
+        """))
+        conn.execute(text("""
+            CREATE TABLE IF NOT EXISTS beneficiary (
+                user_id INTEGER PRIMARY KEY
+                    REFERENCES users (user_id) ON DELETE CASCADE,
+                household_size INTEGER NOT NULL CHECK (household_size > 0),
+                income NUMERIC(10, 2) NOT NULL CHECK (income >= 0),
+                needs VARCHAR(500) NOT NULL CHECK (length(trim(needs)) > 0),
+                eligibility_status VARCHAR(20) NOT NULL DEFAULT 'Pending'
+                    CHECK (eligibility_status IN ('Pending', 'Eligible', 'Not Eligible'))
             )
         """))
         conn.execute(text("""
@@ -677,6 +689,16 @@ def submit_donation():
 
 @app.errorhandler(413)
 def handle_upload_too_large(error):
+    if (
+        request.path == url_for("donor_beneficiary_management_page")
+        and session.get("role") == "Admin"
+    ):
+        flash("PDF receipts must be 10 MB or smaller.", "error")
+        return redirect(url_for(
+            "donor_beneficiary_management_page",
+            section="donations",
+            view="donation-add",
+        ))
     if request.path in {
         url_for("donate_new_page"),
         url_for("save_pending_donation"),
@@ -2069,10 +2091,1057 @@ def update_assistance_history_record():
     return redirect(url_for("assistance_distribution_page", _anchor="assistance-history"))
 
 
-@app.route("/donor-beneficiary-management")
+@app.route("/donor-beneficiary-management", methods=["GET", "POST"])
 @role_required("Admin")
 def donor_beneficiary_management_page():
-    return render_template("donor-beneficiary-management.html")
+    section_views = {
+        "donors": "donor-records",
+        "donations": "donation-records",
+        "beneficiaries": "beneficiary-records",
+        "eligibility": None,
+    }
+
+    def redirect_to_section(section, view=None, **values):
+        return redirect(url_for(
+            "donor_beneficiary_management_page",
+            section=section,
+            view=view or section_views[section],
+            **values,
+        ))
+
+    if request.method == "POST":
+        action = request.form.get("action", "")
+        try:
+            if (
+                not session.get("module_csrf")
+                or request.form.get("csrf") != session.get("module_csrf")
+            ):
+                raise ValueError("Your form session expired. Reload and try again.")
+
+            if action in {"donor_create", "donor_update"}:
+                full_name = module_field("full_name", 100)
+                email = module_field("email", 100)
+                phone = module_field("phone", 15)
+                donor_type = module_choice(
+                    "donor_type", ("Individual", "Organisation")
+                )
+                address = module_field("address", 255)
+                valid_name_characters = all(
+                    character.isalpha()
+                    or unicodedata.category(character).startswith("M")
+                    or character in " .'-’"
+                    for character in full_name
+                )
+                if (
+                    not valid_name_characters
+                    or not any(character.isalpha() for character in full_name)
+                ):
+                    raise ValueError("Enter a valid donor name.")
+                if not EMAIL_PATTERN.fullmatch(email):
+                    raise ValueError("Enter a valid email address.")
+                if not valid_phone_number(phone) or len(phone) > 15:
+                    raise ValueError("Enter a valid contact number.")
+
+                with engine.begin() as conn:
+                    if action == "donor_create":
+                        duplicate_email = conn.execute(
+                            text("""
+                                SELECT 1 FROM users
+                                WHERE lower(email) = lower(:email)
+                            """),
+                            {"email": email},
+                        ).first()
+                        if duplicate_email:
+                            raise ValueError("That email address is already in use.")
+                        user_id = conn.execute(
+                            text("""
+                                INSERT INTO users
+                                    (full_name, email, phone, role, register_date, status)
+                                VALUES
+                                    (:full_name, :email, :phone, 'User', :register_date, 'Active')
+                                RETURNING user_id
+                            """),
+                            {
+                                "full_name": full_name,
+                                "email": email,
+                                "phone": phone,
+                                "register_date": date.today(),
+                            },
+                        ).scalar_one()
+                        conn.execute(
+                            text("""
+                                INSERT INTO donors (user_id, donor_type, address)
+                                VALUES (:user_id, :donor_type, :address)
+                            """),
+                            {
+                                "user_id": user_id,
+                                "donor_type": donor_type,
+                                "address": address,
+                            },
+                        )
+                    else:
+                        user_id = module_id(request.form.get("user_id", ""))
+                        donor = conn.execute(
+                            text("""
+                                SELECT d.user_id, u.email, u.auth_user_id
+                                FROM donors d
+                                JOIN users u ON u.user_id = d.user_id
+                                WHERE d.user_id = :user_id
+                                FOR UPDATE
+                            """),
+                            {"user_id": user_id},
+                        ).mappings().first()
+                        if donor is None:
+                            raise ValueError("The donor record could not be found.")
+                        if donor["auth_user_id"] is not None and email != donor["email"]:
+                            raise ValueError(
+                                "The email for a linked account must be changed through account settings."
+                            )
+                        duplicate_email = conn.execute(
+                            text("""
+                                SELECT 1 FROM users
+                                WHERE lower(email) = lower(:email)
+                                  AND user_id <> :user_id
+                            """),
+                            {"email": email, "user_id": user_id},
+                        ).first()
+                        if duplicate_email:
+                            raise ValueError("That email address is already in use.")
+                        conn.execute(
+                            text("""
+                                UPDATE users
+                                SET full_name = :full_name,
+                                    email = CASE WHEN auth_user_id IS NULL
+                                        THEN :email ELSE email END,
+                                    phone = :phone
+                                WHERE user_id = :user_id
+                            """),
+                            {
+                                "full_name": full_name,
+                                "email": email,
+                                "phone": phone,
+                                "user_id": user_id,
+                            },
+                        )
+                        conn.execute(
+                            text("""
+                                UPDATE donors
+                                SET donor_type = :donor_type, address = :address
+                                WHERE user_id = :user_id
+                            """),
+                            {
+                                "donor_type": donor_type,
+                                "address": address,
+                                "user_id": user_id,
+                            },
+                        )
+                flash(
+                    "Donor record saved successfully.",
+                    "success",
+                )
+                return redirect_to_section("donors")
+
+            if action == "donor_delete":
+                user_id = module_id(request.form.get("user_id", ""))
+                with engine.begin() as conn:
+                    donation_count = conn.execute(
+                        text("""
+                            SELECT COUNT(*) FROM donations WHERE donor_id = :user_id
+                        """),
+                        {"user_id": user_id},
+                    ).scalar_one()
+                    if donation_count:
+                        raise ValueError(
+                            "This donor has donation records and cannot be deleted."
+                        )
+                    deleted_id = conn.execute(
+                        text("""
+                            DELETE FROM donors
+                            WHERE user_id = :user_id
+                            RETURNING user_id
+                        """),
+                        {"user_id": user_id},
+                    ).scalar_one_or_none()
+                    if deleted_id is None:
+                        raise ValueError("The donor record could not be found.")
+                flash("Donor record deleted.", "success")
+                return redirect_to_section("donors")
+
+            if action in {"donation_create", "donation_update"}:
+                donor_id = module_id(request.form.get("donor_id", ""))
+                donation_type = module_choice(
+                    "donation_type", ("Monetary", "In kind")
+                )
+                status = module_choice(
+                    "status", ("Pending", "Verified", "Rejected")
+                )
+                donation_date = module_date("donation_date")
+                if donation_date > date.today():
+                    raise ValueError("Donation date cannot be in the future.")
+
+                campaign_id_value = request.form.get("campaign_id", "").strip()
+                campaign_id = (
+                    None if campaign_id_value == "organization"
+                    else module_id(campaign_id_value)
+                )
+                amount = None
+                item_description = None
+                if donation_type == "Monetary":
+                    try:
+                        amount = Decimal(module_field("amount", 20))
+                    except InvalidOperation as error:
+                        raise ValueError("Enter a valid donation amount.") from error
+                    if (
+                        not amount.is_finite()
+                        or amount <= 0
+                        or amount > Decimal("9999999999.99")
+                        or amount.as_tuple().exponent < -2
+                    ):
+                        raise ValueError(
+                            "Enter an amount greater than zero with up to 2 decimal places."
+                        )
+                else:
+                    item_description = module_field("item_description", 255)
+
+                notes = request.form.get("notes", "").strip()
+                if len(notes) > 2000:
+                    raise ValueError("Notes must be 2,000 characters or fewer.")
+
+                receipt = request.files.get("receipt")
+                receipt_data = None
+                receipt_name = None
+                if receipt and receipt.filename:
+                    receipt_name = os.path.basename(receipt.filename)
+                    receipt_data = receipt.read(10 * 1024 * 1024 + 1)
+                    if len(receipt_name) > 255:
+                        raise ValueError("Receipt filename must be 255 characters or fewer.")
+                    if len(receipt_data) > 10 * 1024 * 1024:
+                        raise ValueError("PDF receipts must be 10 MB or smaller.")
+                    if (
+                        not receipt_name.lower().endswith(".pdf")
+                        or receipt.mimetype != "application/pdf"
+                        or not receipt_data.startswith(b"%PDF-")
+                    ):
+                        raise ValueError("Upload a valid PDF receipt.")
+                    if donation_type != "Monetary":
+                        raise ValueError("Receipts can only be attached to financial donations.")
+
+                donation_id = None
+                with engine.begin() as conn:
+                    if not conn.execute(
+                        text("SELECT 1 FROM donors WHERE user_id = :donor_id"),
+                        {"donor_id": donor_id},
+                    ).first():
+                        raise ValueError("Choose an existing donor.")
+                    current_campaign_id = None
+                    if action == "donation_update":
+                        donation_id = module_id(request.form.get("donation_id", ""))
+                        current_donation = conn.execute(
+                            text("""
+                                SELECT campaign_id
+                                FROM donations
+                                WHERE donation_id = :donation_id
+                                FOR UPDATE
+                            """),
+                            {"donation_id": donation_id},
+                        ).mappings().first()
+                        if current_donation is None:
+                            raise ValueError("The donation record could not be found.")
+                        current_campaign_id = current_donation["campaign_id"]
+                    if campaign_id is not None:
+                        campaign = conn.execute(
+                            text("""
+                                SELECT campaign_id
+                                FROM fundraising_campaigns
+                                WHERE campaign_id = :campaign_id
+                                  AND (
+                                      status <> 'Cancelled'
+                                      OR campaign_id = :current_campaign_id
+                                  )
+                                  AND start_date <= :donation_date
+                                  AND end_date >= :donation_date
+                            """),
+                            {
+                                "campaign_id": campaign_id,
+                                "current_campaign_id": current_campaign_id,
+                                "donation_date": donation_date,
+                            },
+                        ).first()
+                        if not campaign:
+                            raise ValueError(
+                                "Choose a campaign that covers the donation date."
+                            )
+
+                    if action == "donation_create":
+                        donation_id = conn.execute(
+                            text("""
+                                INSERT INTO donations
+                                    (donor_id, campaign_id, donation_type, amount,
+                                     item_description, donation_date, status, notes)
+                                VALUES
+                                    (:donor_id, :campaign_id, :donation_type, :amount,
+                                     :item_description, :donation_date, :status, :notes)
+                                RETURNING donation_id
+                            """),
+                            {
+                                "donor_id": donor_id,
+                                "campaign_id": campaign_id,
+                                "donation_type": donation_type,
+                                "amount": amount,
+                                "item_description": item_description,
+                                "donation_date": donation_date,
+                                "status": status,
+                                "notes": notes or None,
+                            },
+                        ).scalar_one()
+                    else:
+                        updated_id = conn.execute(
+                            text("""
+                                UPDATE donations
+                                SET donor_id = :donor_id,
+                                    campaign_id = :campaign_id,
+                                    donation_type = :donation_type,
+                                    amount = :amount,
+                                    item_description = :item_description,
+                                    donation_date = :donation_date,
+                                    status = :status,
+                                    notes = :notes
+                                WHERE donation_id = :donation_id
+                                RETURNING donation_id
+                            """),
+                            {
+                                "donor_id": donor_id,
+                                "campaign_id": campaign_id,
+                                "donation_type": donation_type,
+                                "amount": amount,
+                                "item_description": item_description,
+                                "donation_date": donation_date,
+                                "status": status,
+                                "notes": notes or None,
+                                "donation_id": donation_id,
+                            },
+                        ).scalar_one_or_none()
+                        if updated_id is None:
+                            raise ValueError("The donation record could not be found.")
+
+                    if receipt_data:
+                        conn.execute(
+                            text("""
+                                INSERT INTO donation_receipts
+                                    (donation_id, file_name, mime_type, file_data)
+                                VALUES
+                                    (:donation_id, :file_name, 'application/pdf', :file_data)
+                                ON CONFLICT (donation_id) DO UPDATE
+                                SET file_name = EXCLUDED.file_name,
+                                    mime_type = EXCLUDED.mime_type,
+                                    file_data = EXCLUDED.file_data,
+                                    uploaded_at = CURRENT_TIMESTAMP
+                            """),
+                            {
+                                "donation_id": donation_id,
+                                "file_name": receipt_name,
+                                "file_data": receipt_data,
+                            },
+                        )
+                    elif donation_type == "In kind":
+                        conn.execute(
+                            text("""
+                                DELETE FROM donation_receipts
+                                WHERE donation_id = :donation_id
+                            """),
+                            {"donation_id": donation_id},
+                        )
+                flash("Donation record saved successfully.", "success")
+                return redirect_to_section("donations")
+
+            if action == "donation_delete":
+                donation_id = module_id(request.form.get("donation_id", ""))
+                with engine.begin() as conn:
+                    deleted_id = conn.execute(
+                        text("""
+                            DELETE FROM donations
+                            WHERE donation_id = :donation_id
+                            RETURNING donation_id
+                        """),
+                        {"donation_id": donation_id},
+                    ).scalar_one_or_none()
+                    if deleted_id is None:
+                        raise ValueError("The donation record could not be found.")
+                flash("Donation record deleted.", "success")
+                return redirect_to_section("donations")
+
+            if action in {"beneficiary_create", "beneficiary_update"}:
+                user_id = module_id(request.form.get("user_id", ""))
+                try:
+                    household_size = int(module_field("household_size", 10))
+                except ValueError as error:
+                    raise ValueError("Household size must be a whole number greater than zero.") from error
+                if household_size < 1 or household_size > 2147483647:
+                    raise ValueError("Household size must be a whole number greater than zero.")
+                try:
+                    income = Decimal(module_field("income", 20))
+                except InvalidOperation as error:
+                    raise ValueError("Enter a valid monthly household income.") from error
+                if (
+                    not income.is_finite()
+                    or income < 0
+                    or income > Decimal("99999999.99")
+                    or income.as_tuple().exponent < -2
+                ):
+                    raise ValueError(
+                        "Income must be zero or more with up to 2 decimal places."
+                    )
+                needs = module_field("needs", 500)
+
+                with engine.begin() as conn:
+                    if action == "beneficiary_create":
+                        eligible_user = conn.execute(
+                            text("""
+                                SELECT user_id
+                                FROM users
+                                WHERE user_id = :user_id
+                                  AND role = 'User'
+                                  AND status = 'Active'
+                            """),
+                            {"user_id": user_id},
+                        ).first()
+                        if not eligible_user:
+                            raise ValueError("Choose an active user account.")
+                        conn.execute(
+                            text("""
+                                INSERT INTO beneficiary
+                                    (user_id, household_size, income, needs)
+                                VALUES
+                                    (:user_id, :household_size, :income, :needs)
+                            """),
+                            {
+                                "user_id": user_id,
+                                "household_size": household_size,
+                                "income": income,
+                                "needs": needs,
+                            },
+                        )
+                    elif conn.execute(
+                        text("""
+                            UPDATE beneficiary
+                            SET household_size = :household_size,
+                                income = :income,
+                                needs = :needs
+                            WHERE user_id = :user_id
+                            RETURNING user_id
+                        """),
+                        {
+                            "user_id": user_id,
+                            "household_size": household_size,
+                            "income": income,
+                            "needs": needs,
+                        },
+                    ).scalar_one_or_none() is None:
+                        raise ValueError("The beneficiary record could not be found.")
+                flash("Beneficiary record saved successfully.", "success")
+                return redirect_to_section("beneficiaries")
+
+            if action == "beneficiary_delete":
+                user_id = module_id(request.form.get("user_id", ""))
+                with engine.begin() as conn:
+                    deleted_id = conn.execute(
+                        text("""
+                            DELETE FROM beneficiary
+                            WHERE user_id = :user_id
+                            RETURNING user_id
+                        """),
+                        {"user_id": user_id},
+                    ).scalar_one_or_none()
+                    if deleted_id is None:
+                        raise ValueError("The beneficiary record could not be found.")
+                flash("Beneficiary record deleted.", "success")
+                return redirect_to_section("beneficiaries")
+
+            if action == "beneficiary_assess":
+                user_id = module_id(request.form.get("user_id", ""))
+                eligibility_status = module_choice(
+                    "eligibility_status",
+                    ("Pending", "Eligible", "Not Eligible"),
+                )
+                with engine.begin() as conn:
+                    updated_id = conn.execute(
+                        text("""
+                            UPDATE beneficiary
+                            SET eligibility_status = :eligibility_status
+                            WHERE user_id = :user_id
+                            RETURNING user_id
+                        """),
+                        {
+                            "user_id": user_id,
+                            "eligibility_status": eligibility_status,
+                        },
+                    ).scalar_one_or_none()
+                    if updated_id is None:
+                        raise ValueError("The beneficiary record could not be found.")
+                flash("Eligibility assessment updated.", "success")
+                return redirect_to_section("eligibility")
+
+            raise ValueError("Unknown donor, donation, or beneficiary operation.")
+        except (ValueError, InvalidOperation) as error:
+            flash(str(error), "error")
+        except IntegrityError:
+            app.logger.exception("Donor, donation, or beneficiary constraint violation.")
+            flash(
+                "The record conflicts with existing data or related records.",
+                "error",
+            )
+        except SQLAlchemyError:
+            app.logger.exception("Donor, donation, or beneficiary database operation failed.")
+            flash("The record could not be saved. Please try again.", "error")
+
+        section = request.form.get("section", "donors")
+        if section not in section_views:
+            section = "donors"
+        view = request.form.get("view", section_views[section])
+        return redirect_to_section(section, view)
+
+    section = request.args.get("section", "")
+    if section not in section_views:
+        section = ""
+    view = request.args.get("view", "")
+    allowed_views = {
+        "donor-add", "donor-records",
+        "donation-add", "donation-records",
+        "beneficiary-add", "beneficiary-records", "eligibility",
+    }
+    if view not in allowed_views:
+        view = ""
+
+    edit_ids = {}
+    for query_name, section_name, view_name in (
+        ("edit_donor", "donors", "donor-add"),
+        ("edit_donation", "donations", "donation-add"),
+        ("edit_beneficiary", "beneficiaries", "beneficiary-add"),
+    ):
+        value = request.args.get(query_name, "").strip()
+        if value:
+            try:
+                edit_ids[query_name] = module_id(value)
+                section, view = section_name, view_name
+            except ValueError:
+                flash("Choose a valid record to update.", "error")
+
+    page_size = 10
+
+    def filter_values(prefix, allowed_sorts):
+        search = request.args.get(f"{prefix}_search", "").strip()
+        if len(search) > 100:
+            search = search[:100]
+            flash("Search terms must be 100 characters or fewer.", "error")
+        sort = request.args.get(f"{prefix}_sort", "latest").strip()
+        if sort not in allowed_sorts:
+            sort = "latest"
+        page = request.args.get(f"{prefix}_page", default=1, type=int) or 1
+        return {"search": search, "sort": sort, "page": max(page, 1)}
+
+    donor_filters = filter_values(
+        "donor", {"latest", "oldest", "name_asc", "name_desc"}
+    )
+    donation_filters = filter_values("donation", {"latest", "oldest"})
+    beneficiary_filters = filter_values(
+        "beneficiary", {"latest", "oldest", "name_asc", "name_desc"}
+    )
+    donation_filters.update({
+        "type": request.args.get("donation_type", "").strip(),
+        "status": request.args.get("donation_status", "").strip(),
+        "date_from": request.args.get("donation_date_from", "").strip(),
+        "date_to": request.args.get("donation_date_to", "").strip(),
+    })
+    if donation_filters["type"] not in {"", "Monetary", "In kind"}:
+        donation_filters["type"] = ""
+        flash("Choose a valid donation type filter.", "error")
+    if donation_filters["status"] not in {"", "Pending", "Verified", "Rejected"}:
+        donation_filters["status"] = ""
+        flash("Choose a valid donation status filter.", "error")
+    for key in ("date_from", "date_to"):
+        if donation_filters[key]:
+            try:
+                date.fromisoformat(donation_filters[key])
+            except ValueError:
+                donation_filters[key] = ""
+                flash("Choose a valid donation date filter.", "error")
+    if (
+        donation_filters["date_from"]
+        and donation_filters["date_to"]
+        and donation_filters["date_from"] > donation_filters["date_to"]
+    ):
+        donation_filters["date_from"] = ""
+        donation_filters["date_to"] = ""
+        flash("The start date must be on or before the end date.", "error")
+
+    beneficiary_filters["status"] = request.args.get(
+        "beneficiary_status", ""
+    ).strip()
+    if beneficiary_filters["status"] not in {
+        "", "Pending", "Eligible", "Not Eligible"
+    }:
+        beneficiary_filters["status"] = ""
+        flash("Choose a valid eligibility status filter.", "error")
+    eligibility_filters = filter_values(
+        "eligibility", {"latest", "oldest", "name_asc", "name_desc"}
+    )
+    eligibility_filters["status"] = request.args.get(
+        "eligibility_status", ""
+    ).strip()
+    if eligibility_filters["status"] not in {
+        "", "Pending", "Eligible", "Not Eligible"
+    }:
+        eligibility_filters["status"] = ""
+        flash("Choose a valid eligibility status filter.", "error")
+    donors = []
+    donations = []
+    beneficiaries = []
+    eligibility_records = []
+    users_for_beneficiary = []
+    donor_choices = []
+    campaigns = []
+    editing_donor = None
+    editing_donation = None
+    editing_beneficiary = None
+    stats = {
+        "donor_count": 0,
+        "verified_financial_total": Decimal("0.00"),
+        "beneficiary_count": 0,
+        "pending_assessments": 0,
+    }
+    records_load_error = False
+
+    def page_info(prefix, filters, total):
+        total_pages = max(1, (total + page_size - 1) // page_size)
+        filters["page"] = min(filters["page"], total_pages)
+        return {
+            "page": filters["page"],
+            "total_pages": total_pages,
+            "first": (filters["page"] - 1) * page_size + 1 if total else 0,
+            "last": min(filters["page"] * page_size, total),
+            "total": total,
+            "pages": range(
+                max(1, filters["page"] - 2),
+                min(total_pages, filters["page"] + 2) + 1,
+            ),
+        }
+
+    try:
+        with engine.connect() as conn:
+            stats_row = conn.execute(text("""
+                SELECT
+                    (SELECT COUNT(*) FROM donors) AS donor_count,
+                    (SELECT COALESCE(SUM(amount), 0)
+                     FROM donations
+                     WHERE donation_type = 'Monetary' AND status = 'Verified')
+                        AS verified_financial_total,
+                    (SELECT COUNT(*) FROM beneficiary) AS beneficiary_count,
+                    (SELECT COUNT(*) FROM beneficiary
+                     WHERE eligibility_status = 'Pending') AS pending_assessments
+            """)).mappings().one()
+            stats.update(dict(stats_row))
+
+            donor_search = f"%{donor_filters['search']}%" if donor_filters["search"] else None
+            donor_conditions = ""
+            donor_params = {}
+            if donor_search:
+                donor_conditions = """
+                    WHERE u.full_name ILIKE :search
+                       OR u.email ILIKE :search
+                       OR u.phone ILIKE :search
+                       OR CAST(u.user_id AS TEXT) ILIKE :search
+                """
+                donor_params["search"] = donor_search
+            donor_total = conn.execute(
+                text(f"""
+                    SELECT COUNT(*)
+                    FROM donors d JOIN users u ON u.user_id = d.user_id
+                    {donor_conditions}
+                """),
+                donor_params,
+            ).scalar_one()
+            donor_pages = page_info("donor", donor_filters, donor_total)
+            donor_order = {
+                "oldest": "u.user_id ASC",
+                "name_asc": "u.full_name ASC, u.user_id ASC",
+                "name_desc": "u.full_name DESC, u.user_id DESC",
+            }.get(donor_filters["sort"], "u.user_id DESC")
+            donors = conn.execute(
+                text(f"""
+                    SELECT u.user_id, u.full_name, u.email, u.phone,
+                           d.donor_type, d.address,
+                           COUNT(dn.donation_id) AS donation_count,
+                           COALESCE(SUM(dn.amount)
+                               FILTER (WHERE dn.donation_type = 'Monetary'), 0)
+                               AS financial_total
+                    FROM donors d
+                    JOIN users u ON u.user_id = d.user_id
+                    LEFT JOIN donations dn ON dn.donor_id = d.user_id
+                    {donor_conditions}
+                    GROUP BY u.user_id, d.user_id
+                    ORDER BY {donor_order}
+                    LIMIT :limit OFFSET :offset
+                """),
+                {
+                    **donor_params,
+                    "limit": page_size,
+                    "offset": (donor_pages["page"] - 1) * page_size,
+                },
+            ).mappings().all()
+
+            donation_search = (
+                f"%{donation_filters['search']}%"
+                if donation_filters["search"] else None
+            )
+            donation_conditions = ""
+            donation_params = {}
+            donation_condition_list = []
+            if donation_search:
+                donation_condition_list.append("""
+                    (
+                        CAST(d.donation_id AS TEXT) ILIKE :search
+                        OR u.full_name ILIKE :search
+                        OR COALESCE(c.campaign_name, 'Organization (general fund)')
+                           ILIKE :search
+                    )
+                """)
+                donation_params["search"] = donation_search
+            if donation_filters["type"]:
+                donation_condition_list.append("d.donation_type = :donation_type")
+                donation_params["donation_type"] = donation_filters["type"]
+            if donation_filters["status"]:
+                donation_condition_list.append("d.status = :donation_status")
+                donation_params["donation_status"] = donation_filters["status"]
+            if donation_filters["date_from"]:
+                donation_condition_list.append("d.donation_date >= :donation_date_from")
+                donation_params["donation_date_from"] = date.fromisoformat(
+                    donation_filters["date_from"]
+                )
+            if donation_filters["date_to"]:
+                donation_condition_list.append("d.donation_date <= :donation_date_to")
+                donation_params["donation_date_to"] = date.fromisoformat(
+                    donation_filters["date_to"]
+                )
+            if donation_condition_list:
+                donation_conditions = "WHERE " + " AND ".join(donation_condition_list)
+            donation_total = conn.execute(
+                text(f"""
+                    SELECT COUNT(*)
+                    FROM donations d
+                    JOIN donors donor ON donor.user_id = d.donor_id
+                    JOIN users u ON u.user_id = donor.user_id
+                    LEFT JOIN fundraising_campaigns c ON c.campaign_id = d.campaign_id
+                    {donation_conditions}
+                """),
+                donation_params,
+            ).scalar_one()
+            donation_pages = page_info(
+                "donation", donation_filters, donation_total
+            )
+            donation_order = (
+                "d.donation_date ASC, d.donation_id ASC"
+                if donation_filters["sort"] == "oldest"
+                else "d.donation_date DESC, d.donation_id DESC"
+            )
+            donations = conn.execute(
+                text(f"""
+                    SELECT d.donation_id, d.donor_id, d.campaign_id,
+                           d.donation_type, d.amount, d.item_description,
+                           d.donation_date, d.status, d.notes,
+                           u.full_name AS donor_name,
+                           COALESCE(c.campaign_name, 'Organization (general fund)')
+                               AS campaign_name,
+                           r.file_name AS receipt_file_name
+                    FROM donations d
+                    JOIN donors donor ON donor.user_id = d.donor_id
+                    JOIN users u ON u.user_id = donor.user_id
+                    LEFT JOIN fundraising_campaigns c ON c.campaign_id = d.campaign_id
+                    LEFT JOIN donation_receipts r ON r.donation_id = d.donation_id
+                    {donation_conditions}
+                    ORDER BY {donation_order}
+                    LIMIT :limit OFFSET :offset
+                """),
+                {
+                    **donation_params,
+                    "limit": page_size,
+                    "offset": (donation_pages["page"] - 1) * page_size,
+                },
+            ).mappings().all()
+
+            beneficiary_search = (
+                f"%{beneficiary_filters['search']}%"
+                if beneficiary_filters["search"] else None
+            )
+            beneficiary_conditions = ""
+            beneficiary_params = {}
+            beneficiary_condition_list = []
+            if beneficiary_search:
+                beneficiary_condition_list.append("""
+                    (
+                        u.full_name ILIKE :search
+                        OR u.phone ILIKE :search
+                        OR CAST(b.user_id AS TEXT) ILIKE :search
+                        OR b.needs ILIKE :search
+                    )
+                """)
+                beneficiary_params["search"] = beneficiary_search
+            if beneficiary_filters["status"]:
+                beneficiary_condition_list.append(
+                    "b.eligibility_status = :eligibility_status"
+                )
+                beneficiary_params["eligibility_status"] = beneficiary_filters["status"]
+            if beneficiary_condition_list:
+                beneficiary_conditions = (
+                    "WHERE " + " AND ".join(beneficiary_condition_list)
+                )
+            beneficiary_total = conn.execute(
+                text(f"""
+                    SELECT COUNT(*)
+                    FROM beneficiary b JOIN users u ON u.user_id = b.user_id
+                    {beneficiary_conditions}
+                """),
+                beneficiary_params,
+            ).scalar_one()
+            beneficiary_pages = page_info(
+                "beneficiary", beneficiary_filters, beneficiary_total
+            )
+            beneficiary_order = {
+                "oldest": "u.user_id ASC",
+                "name_asc": "u.full_name ASC, u.user_id ASC",
+                "name_desc": "u.full_name DESC, u.user_id DESC",
+            }.get(beneficiary_filters["sort"], "u.user_id DESC")
+            beneficiaries = conn.execute(
+                text(f"""
+                    SELECT b.user_id, b.household_size, b.income, b.needs,
+                           b.eligibility_status, u.full_name, u.phone, u.email
+                    FROM beneficiary b JOIN users u ON u.user_id = b.user_id
+                    {beneficiary_conditions}
+                    ORDER BY {beneficiary_order}
+                    LIMIT :limit OFFSET :offset
+                """),
+                {
+                    **beneficiary_params,
+                    "limit": page_size,
+                    "offset": (beneficiary_pages["page"] - 1) * page_size,
+                },
+            ).mappings().all()
+
+            eligibility_search = (
+                f"%{eligibility_filters['search']}%"
+                if eligibility_filters["search"] else None
+            )
+            eligibility_condition_list = []
+            eligibility_params = {}
+            if eligibility_search:
+                eligibility_condition_list.append("""
+                    (
+                        u.full_name ILIKE :search
+                        OR u.phone ILIKE :search
+                        OR CAST(b.user_id AS TEXT) ILIKE :search
+                    )
+                """)
+                eligibility_params["search"] = eligibility_search
+            if eligibility_filters["status"]:
+                eligibility_condition_list.append(
+                    "b.eligibility_status = :eligibility_status"
+                )
+                eligibility_params["eligibility_status"] = eligibility_filters["status"]
+            eligibility_conditions = (
+                "WHERE " + " AND ".join(eligibility_condition_list)
+                if eligibility_condition_list else ""
+            )
+            eligibility_total = conn.execute(
+                text(f"""
+                    SELECT COUNT(*)
+                    FROM beneficiary b JOIN users u ON u.user_id = b.user_id
+                    {eligibility_conditions}
+                """),
+                eligibility_params,
+            ).scalar_one()
+            eligibility_pages = page_info(
+                "eligibility", eligibility_filters, eligibility_total
+            )
+            eligibility_order = {
+                "oldest": "u.user_id ASC",
+                "name_asc": "u.full_name ASC, u.user_id ASC",
+                "name_desc": "u.full_name DESC, u.user_id DESC",
+            }.get(eligibility_filters["sort"], "u.user_id DESC")
+            eligibility_records = conn.execute(
+                text(f"""
+                    SELECT b.user_id, b.household_size, b.income, b.needs,
+                           b.eligibility_status, u.full_name, u.phone
+                    FROM beneficiary b JOIN users u ON u.user_id = b.user_id
+                    {eligibility_conditions}
+                    ORDER BY {eligibility_order}
+                    LIMIT :limit OFFSET :offset
+                """),
+                {
+                    **eligibility_params,
+                    "limit": page_size,
+                    "offset": (eligibility_pages["page"] - 1) * page_size,
+                },
+            ).mappings().all()
+
+            users_for_beneficiary = conn.execute(text("""
+                SELECT u.user_id, u.full_name, u.email, u.phone
+                FROM users u
+                WHERE u.role = 'User'
+                  AND u.status = 'Active'
+                  AND NOT EXISTS (
+                      SELECT 1 FROM beneficiary b WHERE b.user_id = u.user_id
+                  )
+                ORDER BY u.full_name
+            """)).mappings().all()
+            donor_choices = conn.execute(text("""
+                SELECT u.user_id, u.full_name, u.email
+                FROM donors d JOIN users u ON u.user_id = d.user_id
+                ORDER BY u.full_name
+            """)).mappings().all()
+            campaigns = conn.execute(text("""
+                SELECT campaign_id, campaign_name, start_date, end_date, status
+                FROM fundraising_campaigns
+                WHERE status <> 'Cancelled'
+                   OR campaign_id = (
+                       SELECT campaign_id
+                       FROM donations
+                       WHERE donation_id = :editing_donation_id
+                   )
+                ORDER BY campaign_name
+            """), {
+                "editing_donation_id": edit_ids.get("edit_donation"),
+            }).mappings().all()
+
+            if "edit_donor" in edit_ids:
+                editing_donor = conn.execute(
+                    text("""
+                        SELECT d.user_id, d.donor_type, d.address,
+                               u.full_name, u.email, u.phone, u.auth_user_id
+                        FROM donors d JOIN users u ON u.user_id = d.user_id
+                        WHERE d.user_id = :user_id
+                    """),
+                    {"user_id": edit_ids["edit_donor"]},
+                ).mappings().first()
+                if editing_donor is None:
+                    flash("The donor record could not be found.", "error")
+                    section, view = "", ""
+            if "edit_donation" in edit_ids:
+                editing_donation = conn.execute(
+                    text("""
+                        SELECT d.*, u.full_name AS donor_name,
+                               r.file_name AS receipt_file_name
+                        FROM donations d
+                        JOIN donors donor ON donor.user_id = d.donor_id
+                        JOIN users u ON u.user_id = donor.user_id
+                        LEFT JOIN donation_receipts r
+                            ON r.donation_id = d.donation_id
+                        WHERE d.donation_id = :donation_id
+                    """),
+                    {"donation_id": edit_ids["edit_donation"]},
+                ).mappings().first()
+                if editing_donation is None:
+                    flash("The donation record could not be found.", "error")
+                    section, view = "", ""
+            if "edit_beneficiary" in edit_ids:
+                editing_beneficiary = conn.execute(
+                    text("""
+                        SELECT b.*, u.full_name, u.phone, u.email
+                        FROM beneficiary b
+                        JOIN users u ON u.user_id = b.user_id
+                        WHERE b.user_id = :user_id
+                    """),
+                    {"user_id": edit_ids["edit_beneficiary"]},
+                ).mappings().first()
+                if editing_beneficiary is None:
+                    flash("The beneficiary record could not be found.", "error")
+                    section, view = "", ""
+                else:
+                    users_for_beneficiary = list(users_for_beneficiary) + [
+                        {
+                            "user_id": editing_beneficiary["user_id"],
+                            "full_name": editing_beneficiary["full_name"],
+                            "email": editing_beneficiary["email"],
+                            "phone": editing_beneficiary["phone"],
+                        }
+                    ]
+    except SQLAlchemyError:
+        app.logger.exception("Could not load donor, donation, and beneficiary records.")
+        flash("Management records could not be loaded. Please try again.", "error")
+        records_load_error = True
+        donor_pages = page_info("donor", donor_filters, 0)
+        donation_pages = page_info("donation", donation_filters, 0)
+        beneficiary_pages = page_info("beneficiary", beneficiary_filters, 0)
+        eligibility_pages = page_info("eligibility", eligibility_filters, 0)
+
+    return render_template(
+        "donor-beneficiary-management.html",
+        csrf=module_csrf(),
+        section=section,
+        view=view,
+        stats=stats,
+        donors=donors,
+        donations=donations,
+        beneficiaries=beneficiaries,
+        eligibility_records=eligibility_records,
+        users_for_beneficiary=users_for_beneficiary,
+        donor_choices=donor_choices,
+        campaigns=campaigns,
+        donor_filters=donor_filters,
+        donation_filters=donation_filters,
+        beneficiary_filters=beneficiary_filters,
+        eligibility_filters=eligibility_filters,
+        donor_pages=donor_pages,
+        donation_pages=donation_pages,
+        beneficiary_pages=beneficiary_pages,
+        eligibility_pages=eligibility_pages,
+        editing_donor=editing_donor,
+        editing_donation=editing_donation,
+        editing_beneficiary=editing_beneficiary,
+        records_load_error=records_load_error,
+        today=date.today().isoformat(),
+    )
+
+
+@app.route("/donor-beneficiary-management/donation/<int:donation_id>/receipt")
+@role_required("Admin")
+def download_admin_donation_receipt(donation_id):
+    try:
+        with engine.connect() as conn:
+            receipt = conn.execute(
+                text("""
+                    SELECT r.file_name, r.mime_type, r.file_data
+                    FROM donation_receipts r
+                    JOIN donations d ON d.donation_id = r.donation_id
+                    WHERE r.donation_id = :donation_id
+                """),
+                {"donation_id": donation_id},
+            ).mappings().first()
+    except SQLAlchemyError:
+        app.logger.exception(
+            "Could not load receipt for donation %s for admin %s.",
+            donation_id,
+            session.get("user_id"),
+        )
+        flash("The receipt could not be loaded. Please try again.", "error")
+        return redirect_to_donation_records()
+
+    if not receipt:
+        flash("No receipt is attached to that donation.", "error")
+        return redirect_to_donation_records()
+    return send_file(
+        BytesIO(receipt["file_data"]),
+        mimetype=receipt["mime_type"],
+        as_attachment=True,
+        download_name=receipt["file_name"],
+    )
+
+
+def redirect_to_donation_records():
+    return redirect(url_for(
+        "donor_beneficiary_management_page",
+        section="donations",
+        view="donation-records",
+    ))
+
 
 @app.route("/request-aid", methods=["GET", "POST"])
 @login_required

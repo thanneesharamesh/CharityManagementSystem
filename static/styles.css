@@ -690,6 +690,17 @@ body.sidebar-menu-open {
   margin-bottom: 18px;
 }
 
+.table-inline-form {
+  display: inline-flex;
+  margin: 0;
+}
+
+.eligibility-action-form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .management-action-stage {
   margin-bottom: 24px;
 }
