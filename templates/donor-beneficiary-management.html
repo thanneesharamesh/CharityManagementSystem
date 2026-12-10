@@ -22,12 +22,14 @@
     </aside>
 
     <main class="main-content">
-      <div class="module-wrapper">
+      <div class="module-wrapper management-module-wrapper">
         {% include "_account_toolbar.html" %}
         <div class="page-header">
           <h2>Donor, Donation &amp; Beneficiary Management</h2>
           <p>Manage donor profiles, financial and non-financial donations, beneficiary records, and eligibility assessments.</p>
         </div>
+        <p class="management-preview-note">UI preview only: sample records and counts are not connected to the database or saved yet.</p>
+        <p class="management-preview-feedback" id="management-preview-feedback" role="status" hidden></p>
 
         <div class="stats-grid">
           <div class="stat-card">
@@ -48,20 +50,50 @@
           </div>
         </div>
 
-        <input type="radio" name="ddb-tabs" id="tab-donors" class="state-radio" checked>
-        <input type="radio" name="ddb-tabs" id="tab-donations" class="state-radio">
-        <input type="radio" name="ddb-tabs" id="tab-beneficiaries" class="state-radio">
-        <input type="radio" name="ddb-tabs" id="tab-eligibility" class="state-radio">
-
-        <div class="tab-bar">
-          <label for="tab-donors" class="tab-btn">Donors</label>
-          <label for="tab-donations" class="tab-btn">Donations</label>
-          <label for="tab-beneficiaries" class="tab-btn">Beneficiaries</label>
-          <label for="tab-eligibility" class="tab-btn">Eligibility Assessment</label>
-        </div>
+        <section class="management-selection" id="management-selection" aria-labelledby="management-selection-title">
+          <div class="management-selection-heading">
+            <h3 id="management-selection-title" tabindex="-1">What would you like to manage?</h3>
+            <p>Select an area to view and manage its records.</p>
+          </div>
+          <div class="management-choice-grid">
+            <button type="button" class="management-choice" data-management-target="panel-donors">
+              <span class="management-choice-icon" aria-hidden="true">D</span>
+              <span class="management-choice-copy">
+                <strong>Donors</strong>
+                <span>Manage donor profiles and review giving history.</span>
+              </span>
+              <span class="management-choice-arrow" aria-hidden="true">&rarr;</span>
+            </button>
+            <button type="button" class="management-choice" data-management-target="panel-donations">
+              <span class="management-choice-icon" aria-hidden="true">$</span>
+              <span class="management-choice-copy">
+                <strong>Donations</strong>
+                <span>Review financial and non-financial donation records.</span>
+              </span>
+              <span class="management-choice-arrow" aria-hidden="true">&rarr;</span>
+            </button>
+            <button type="button" class="management-choice" data-management-target="panel-beneficiaries">
+              <span class="management-choice-icon" aria-hidden="true">B</span>
+              <span class="management-choice-copy">
+                <strong>Beneficiaries</strong>
+                <span>Manage beneficiary profiles and assistance needs.</span>
+              </span>
+              <span class="management-choice-arrow" aria-hidden="true">&rarr;</span>
+            </button>
+            <button type="button" class="management-choice" data-management-target="panel-eligibility">
+              <span class="management-choice-icon" aria-hidden="true">✓</span>
+              <span class="management-choice-copy">
+                <strong>Eligibility Assessment</strong>
+                <span>Review applications and assessment outcomes.</span>
+              </span>
+              <span class="management-choice-arrow" aria-hidden="true">&rarr;</span>
+            </button>
+          </div>
+        </section>
 
         <!-- TAB 1: Donor Management -->
-        <div class="tab-panel" id="panel-donors">
+        <div class="tab-panel management-panel" id="panel-donors" hidden>
+          <button type="button" class="btn btn-secondary btn-sm management-back">&larr; Back to management options</button>
           <div class="card">
             <div class="card-title">Add Donor Record</div>
             <form>
@@ -166,7 +198,8 @@
         </div>
 
         <!-- TAB 2: Donation Management -->
-        <div class="tab-panel" id="panel-donations">
+        <div class="tab-panel management-panel" id="panel-donations" hidden>
+          <button type="button" class="btn btn-secondary btn-sm management-back">&larr; Back to management options</button>
           <div class="card">
             <div class="card-title">Add Donation Record</div>
             <form>
@@ -285,7 +318,8 @@
         </div>
 
         <!-- TAB 3: Beneficiary Management -->
-        <div class="tab-panel" id="panel-beneficiaries">
+        <div class="tab-panel management-panel" id="panel-beneficiaries" hidden>
+          <button type="button" class="btn btn-secondary btn-sm management-back">&larr; Back to management options</button>
           <div class="card">
             <div class="card-title">Register Beneficiary Record</div>
             <form>
@@ -391,7 +425,8 @@
         </div>
 
         <!-- TAB 4: Beneficiary Eligibility Assessment -->
-        <div class="tab-panel" id="panel-eligibility">
+        <div class="tab-panel management-panel" id="panel-eligibility" hidden>
+          <button type="button" class="btn btn-secondary btn-sm management-back">&larr; Back to management options</button>
           <div class="card">
             <div class="card-title">Predefined Eligibility Criteria</div>
             <ul class="criteria-list">
@@ -479,5 +514,46 @@
       </div>
     </main>
   </div>
+  <script>
+    (() => {
+      const selection = document.getElementById("management-selection");
+      const feedback = document.getElementById("management-preview-feedback");
+      const choices = Array.from(document.querySelectorAll("[data-management-target]"));
+      const panels = Array.from(document.querySelectorAll(".management-panel"));
+
+      const showSelection = () => {
+        panels.forEach((panel) => {
+          panel.hidden = true;
+        });
+        selection.hidden = false;
+        document.getElementById("management-selection-title").focus();
+      };
+
+      choices.forEach((choice) => {
+        choice.addEventListener("click", () => {
+          const targetPanel = document.getElementById(choice.dataset.managementTarget);
+          panels.forEach((panel) => {
+            panel.hidden = panel !== targetPanel;
+          });
+          selection.hidden = true;
+          targetPanel.querySelector(".management-back").focus({ preventScroll: true });
+          targetPanel.scrollIntoView({ behavior: "smooth", block: "start" });
+        });
+      });
+
+      document.querySelectorAll(".management-back").forEach((button) => {
+        button.addEventListener("click", showSelection);
+      });
+
+      document.querySelectorAll(".management-panel form").forEach((form) => {
+        form.addEventListener("submit", (event) => {
+          event.preventDefault();
+          feedback.textContent = "This UI preview does not save changes yet.";
+          feedback.hidden = false;
+          feedback.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        });
+      });
+    })();
+  </script>
 </body>
 </html>
