@@ -680,11 +680,21 @@ body.sidebar-menu-open {
 }
 
 .tab-panel[hidden],
-.management-selection[hidden] {
+.management-selection[hidden],
+.management-action-stage[hidden],
+.management-content[hidden] {
   display: none;
 }
 
 .management-back {
+  margin-bottom: 18px;
+}
+
+.management-action-stage {
+  margin-bottom: 24px;
+}
+
+.management-action-back {
   margin-bottom: 18px;
 }
 

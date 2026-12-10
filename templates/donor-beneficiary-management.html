@@ -91,10 +91,35 @@
           </div>
         </section>
 
-        <!-- TAB 1: Donor Management -->
+        <!-- Donor management -->
         <div class="tab-panel management-panel" id="panel-donors" hidden>
           <button type="button" class="btn btn-secondary btn-sm management-back">&larr; Back to management options</button>
-          <div class="card">
+          <section class="management-action-stage" aria-labelledby="donor-actions-title">
+            <div class="management-selection-heading">
+              <h3 id="donor-actions-title" tabindex="-1">What would you like to do with donors?</h3>
+              <p>Add a donor profile or access existing donor records and giving history.</p>
+            </div>
+            <div class="management-choice-grid">
+              <button type="button" class="management-choice" data-management-action-target="donor-add">
+                <span class="management-choice-icon" aria-hidden="true">+</span>
+                <span class="management-choice-copy">
+                  <strong>Add a donor</strong>
+                  <span>Create a new donor profile.</span>
+                </span>
+                <span class="management-choice-arrow" aria-hidden="true">&rarr;</span>
+              </button>
+              <button type="button" class="management-choice" data-management-action-target="donor-records">
+                <span class="management-choice-icon" aria-hidden="true">▤</span>
+                <span class="management-choice-copy">
+                  <strong>Donor records &amp; history</strong>
+                  <span>Search and review existing donor profiles and giving history.</span>
+                </span>
+                <span class="management-choice-arrow" aria-hidden="true">&rarr;</span>
+              </button>
+            </div>
+          </section>
+          <div class="card management-content" data-management-content="donor-add" hidden>
+            <button type="button" class="btn btn-secondary btn-sm management-action-back">&larr; Back to donor options</button>
             <div class="card-title">Add Donor Record</div>
             <form>
               <div class="form-grid">
@@ -122,7 +147,8 @@
             </form>
           </div>
 
-          <div class="card">
+          <div class="card management-content" data-management-content="donor-records" hidden>
+            <button type="button" class="btn btn-secondary btn-sm management-action-back">&larr; Back to donor options</button>
             <div class="table-toolbar table-toolbar-stacked">
               <div class="card-title" style="margin-bottom: 0;">Donor Records &amp; History</div>
               <div class="table-filters" aria-label="Donor filters">
@@ -197,10 +223,35 @@
           </div>
         </div>
 
-        <!-- TAB 2: Donation Management -->
+        <!-- Donation management -->
         <div class="tab-panel management-panel" id="panel-donations" hidden>
           <button type="button" class="btn btn-secondary btn-sm management-back">&larr; Back to management options</button>
-          <div class="card">
+          <section class="management-action-stage" aria-labelledby="donation-actions-title">
+            <div class="management-selection-heading">
+              <h3 id="donation-actions-title" tabindex="-1">What would you like to do with donations?</h3>
+              <p>Add a donation record or access existing donation records.</p>
+            </div>
+            <div class="management-choice-grid">
+              <button type="button" class="management-choice" data-management-action-target="donation-add">
+                <span class="management-choice-icon" aria-hidden="true">+</span>
+                <span class="management-choice-copy">
+                  <strong>Add a donation</strong>
+                  <span>Record a financial or non-financial donation.</span>
+                </span>
+                <span class="management-choice-arrow" aria-hidden="true">&rarr;</span>
+              </button>
+              <button type="button" class="management-choice" data-management-action-target="donation-records">
+                <span class="management-choice-icon" aria-hidden="true">▤</span>
+                <span class="management-choice-copy">
+                  <strong>Access donation records</strong>
+                  <span>Search and review donation details and verification status.</span>
+                </span>
+                <span class="management-choice-arrow" aria-hidden="true">&rarr;</span>
+              </button>
+            </div>
+          </section>
+          <div class="card management-content" data-management-content="donation-add" hidden>
+            <button type="button" class="btn btn-secondary btn-sm management-action-back">&larr; Back to donation options</button>
             <div class="card-title">Add Donation Record</div>
             <form>
               <div class="form-grid">
@@ -231,7 +282,8 @@
             </form>
           </div>
 
-          <div class="card">
+          <div class="card management-content" data-management-content="donation-records" hidden>
+            <button type="button" class="btn btn-secondary btn-sm management-action-back">&larr; Back to donation options</button>
             <div class="table-toolbar table-toolbar-stacked">
               <div class="card-title" style="margin-bottom: 0;">All Donation Records</div>
               <div class="table-filters" aria-label="Donation filters">
@@ -317,10 +369,35 @@
           </div>
         </div>
 
-        <!-- TAB 3: Beneficiary Management -->
+        <!-- Beneficiary management -->
         <div class="tab-panel management-panel" id="panel-beneficiaries" hidden>
           <button type="button" class="btn btn-secondary btn-sm management-back">&larr; Back to management options</button>
-          <div class="card">
+          <section class="management-action-stage" aria-labelledby="beneficiary-actions-title">
+            <div class="management-selection-heading">
+              <h3 id="beneficiary-actions-title" tabindex="-1">What would you like to do with beneficiaries?</h3>
+              <p>Register a beneficiary or access existing beneficiary records.</p>
+            </div>
+            <div class="management-choice-grid">
+              <button type="button" class="management-choice" data-management-action-target="beneficiary-add">
+                <span class="management-choice-icon" aria-hidden="true">+</span>
+                <span class="management-choice-copy">
+                  <strong>Register a beneficiary</strong>
+                  <span>Create a beneficiary profile with assistance needs.</span>
+                </span>
+                <span class="management-choice-arrow" aria-hidden="true">&rarr;</span>
+              </button>
+              <button type="button" class="management-choice" data-management-action-target="beneficiary-records">
+                <span class="management-choice-icon" aria-hidden="true">▤</span>
+                <span class="management-choice-copy">
+                  <strong>Access beneficiary records</strong>
+                  <span>Search and review registered beneficiary profiles.</span>
+                </span>
+                <span class="management-choice-arrow" aria-hidden="true">&rarr;</span>
+              </button>
+            </div>
+          </section>
+          <div class="card management-content" data-management-content="beneficiary-add" hidden>
+            <button type="button" class="btn btn-secondary btn-sm management-action-back">&larr; Back to beneficiary options</button>
             <div class="card-title">Register Beneficiary Record</div>
             <form>
               <div class="form-grid">
@@ -352,7 +429,8 @@
             </form>
           </div>
 
-          <div class="card">
+          <div class="card management-content" data-management-content="beneficiary-records" hidden>
+            <button type="button" class="btn btn-secondary btn-sm management-action-back">&larr; Back to beneficiary options</button>
             <div class="table-toolbar table-toolbar-stacked">
               <div class="card-title" style="margin-bottom: 0;">Registered Beneficiaries</div>
               <div class="table-filters" aria-label="Beneficiary filters">
@@ -424,7 +502,7 @@
           </div>
         </div>
 
-        <!-- TAB 4: Beneficiary Eligibility Assessment -->
+        <!-- Beneficiary eligibility assessment -->
         <div class="tab-panel management-panel" id="panel-eligibility" hidden>
           <button type="button" class="btn btn-secondary btn-sm management-back">&larr; Back to management options</button>
           <div class="card">
@@ -520,13 +598,24 @@
       const feedback = document.getElementById("management-preview-feedback");
       const choices = Array.from(document.querySelectorAll("[data-management-target]"));
       const panels = Array.from(document.querySelectorAll(".management-panel"));
+      const actionChoices = Array.from(
+        document.querySelectorAll("[data-management-action-target]")
+      );
 
       const showSelection = () => {
         panels.forEach((panel) => {
           panel.hidden = true;
+          panel.querySelectorAll(".management-action-stage").forEach((stage) => {
+            stage.hidden = false;
+          });
+          panel.querySelectorAll(".management-content").forEach((content) => {
+            content.hidden = true;
+          });
         });
         selection.hidden = false;
-        document.getElementById("management-selection-title").focus();
+        const title = document.getElementById("management-selection-title");
+        title.focus({ preventScroll: true });
+        selection.scrollIntoView({ behavior: "smooth", block: "start" });
       };
 
       choices.forEach((choice) => {
@@ -536,13 +625,50 @@
             panel.hidden = panel !== targetPanel;
           });
           selection.hidden = true;
-          targetPanel.querySelector(".management-back").focus({ preventScroll: true });
+          const actionStage = targetPanel.querySelector(".management-action-stage");
+          targetPanel.querySelectorAll(".management-content").forEach((content) => {
+            content.hidden = true;
+          });
+          if (actionStage) {
+            actionStage.hidden = false;
+            actionStage.querySelector("h3").focus({ preventScroll: true });
+          } else {
+            targetPanel.querySelector(".management-back").focus({ preventScroll: true });
+          }
           targetPanel.scrollIntoView({ behavior: "smooth", block: "start" });
+        });
+      });
+
+      actionChoices.forEach((choice) => {
+        choice.addEventListener("click", () => {
+          const panel = choice.closest(".management-panel");
+          const selectedContent = panel.querySelector(
+            `[data-management-content="${choice.dataset.managementActionTarget}"]`
+          );
+          panel.querySelector(".management-action-stage").hidden = true;
+          panel.querySelectorAll(".management-content").forEach((content) => {
+            content.hidden = content !== selectedContent;
+          });
+          selectedContent.querySelector(".management-action-back").focus({ preventScroll: true });
+          selectedContent.scrollIntoView({ behavior: "smooth", block: "start" });
         });
       });
 
       document.querySelectorAll(".management-back").forEach((button) => {
         button.addEventListener("click", showSelection);
+      });
+
+      document.querySelectorAll(".management-action-back").forEach((button) => {
+        button.addEventListener("click", () => {
+          const panel = button.closest(".management-panel");
+          const actionStage = panel.querySelector(".management-action-stage");
+          panel.querySelectorAll(".management-content").forEach((content) => {
+            content.hidden = true;
+          });
+          actionStage.hidden = false;
+          actionStage.querySelector("h3").focus({ preventScroll: true });
+          actionStage.scrollIntoView({ behavior: "smooth", block: "start" });
+        });
       });
 
       document.querySelectorAll(".management-panel form").forEach((form) => {
