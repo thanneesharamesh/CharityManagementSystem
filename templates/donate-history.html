@@ -30,41 +30,58 @@
           <p>Review your donations and their verification status.</p>
         </div>
 
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            {% for category, message in messages %}
+              <div class="login-messages{% if category == 'success' %} login-messages-success{% endif %}" role="status">
+                <p>{{ message }}</p>
+              </div>
+            {% endfor %}
+          {% endif %}
+        {% endwith %}
+
         <section class="card">
-          <div class="table-toolbar">
+          <form method="get" action="{{ url_for('donate_history_page') }}" class="table-toolbar">
             <div class="table-filters" aria-label="Donation history filters">
               <label class="sr-only" for="history-search">Search donations</label>
-              <input type="search" id="history-search" class="search-input" placeholder="Search donation or campaign...">
+              <input type="search" id="history-search" name="search" class="search-input" value="{{ history_filters.search }}" placeholder="Search donation or campaign...">
+
               <label class="sr-only" for="history-type">Donation type</label>
-              <select id="history-type" class="filter-select">
+              <select id="history-type" name="type" class="filter-select">
                 <option value="">All types</option>
-                <option>Financial</option>
-                <option>Non-Financial</option>
+                <option value="financial" {% if history_filters.type == 'financial' %}selected{% endif %}>Financial</option>
+                <option value="non-financial" {% if history_filters.type == 'non-financial' %}selected{% endif %}>Non-Financial</option>
               </select>
+
               <label class="sr-only" for="history-status">Donation status</label>
-              <select id="history-status" class="filter-select">
+              <select id="history-status" name="status" class="filter-select">
                 <option value="">All statuses</option>
-                <option>Pending Verification</option>
-                <option>Verified</option>
+                <option value="pending" {% if history_filters.status == 'pending' %}selected{% endif %}>Pending Verification</option>
+                <option value="verified" {% if history_filters.status == 'verified' %}selected{% endif %}>Verified</option>
+                <option value="rejected" {% if history_filters.status == 'rejected' %}selected{% endif %}>Rejected</option>
               </select>
+
               <label class="sr-only" for="history-date-from">From date</label>
-              <input type="date" id="history-date-from" class="filter-date" aria-label="From date">
+              <input type="date" id="history-date-from" name="date_from" class="filter-date" value="{{ history_filters.date_from }}" aria-label="From date">
               <label class="sr-only" for="history-date-to">To date</label>
-              <input type="date" id="history-date-to" class="filter-date" aria-label="To date">
+              <input type="date" id="history-date-to" name="date_to" class="filter-date" value="{{ history_filters.date_to }}" aria-label="To date">
+
               <label class="sr-only" for="history-sort">Sort donation history</label>
-              <select id="history-sort" class="filter-select">
-                <option>Latest</option>
-                <option>Oldest</option>
+              <select id="history-sort" name="sort" class="filter-select">
+                <option value="latest" {% if history_filters.sort == 'latest' %}selected{% endif %}>Latest</option>
+                <option value="oldest" {% if history_filters.sort == 'oldest' %}selected{% endif %}>Oldest</option>
               </select>
-              <button type="button" class="btn btn-secondary btn-sm">Reset</button>
+              <button type="submit" class="btn btn-primary btn-sm">Apply filters</button>
+              <a href="{{ url_for('donate_history_page') }}" class="btn btn-secondary btn-sm">Reset</a>
             </div>
-          </div>
+          </form>
+
           <div class="table-wrap">
             <table>
               <thead>
                 <tr>
                   <th>Donation ID</th>
-                  <th>Campaign</th>
+                  <th>Campaign / destination</th>
                   <th>Type</th>
                   <th>Amount / Details</th>
                   <th>Date</th>
@@ -73,52 +90,74 @@
                 </tr>
               </thead>
               <tbody>
-                <tr>
-                  <td>DON-1045</td>
-                  <td>Community Food Bank Drive</td>
-                  <td><span class="badge badge-yellow">Non-Financial</span></td>
-                  <td>10 Boxes Canned Food &amp; Rice</td>
-                  <td>2026-11-19</td>
-                  <td><span class="badge badge-yellow">Pending Verification</span></td>
-                  <td class="actions-cell">
-                    <a href="{{ url_for('donate_update_page') }}" class="btn btn-sm btn-edit">Update</a>
-                    <button type="button" class="btn btn-sm btn-delete">Cancel</button>
-                  </td>
-                </tr>
-                <tr>
-                  <td>DON-1038</td>
-                  <td>Penang Flood Relief Fund</td>
-                  <td><span class="badge badge-blue">Financial</span></td>
-                  <td>RM 200.00</td>
-                  <td>2026-11-12</td>
-                  <td><span class="badge badge-green">Verified</span></td>
-                  <td class="actions-cell">
-                    <button type="button" class="btn btn-sm btn-disabled" disabled>Locked</button>
-                  </td>
-                </tr>
-                <tr>
-                  <td>DON-1019</td>
-                  <td>Back-to-School Youth Support</td>
-                  <td><span class="badge badge-blue">Financial</span></td>
-                  <td>RM 150.00</td>
-                  <td>2026-10-28</td>
-                  <td><span class="badge badge-green">Verified</span></td>
-                  <td class="actions-cell">
-                    <button type="button" class="btn btn-sm btn-disabled" disabled>Locked</button>
-                  </td>
-                </tr>
+                {% for donation in donations %}
+                  <tr>
+                    <td>DON-{{ donation.donation_id }}</td>
+                    <td>{{ donation.campaign_name }}</td>
+                    <td>
+                      <span class="badge {% if donation.donation_type == 'Monetary' %}badge-blue{% else %}badge-yellow{% endif %}">
+                        {{ donation.type_label }}
+                      </span>
+                    </td>
+                    <td>{{ donation.details }}</td>
+                    <td>{{ donation.donation_date }}</td>
+                    <td><span class="badge {{ donation.status_class }}">{{ donation.status_label }}</span></td>
+                    <td class="actions-cell">
+                      {% if donation.status == 'Pending' %}
+                        <a href="{{ url_for('donate_update_page', donation_id=donation.donation_id) }}" class="btn btn-sm btn-edit">Update</a>
+                      {% else %}
+                        <span class="btn btn-sm btn-disabled" aria-label="No actions available">Locked</span>
+                      {% endif %}
+                    </td>
+                  </tr>
+                {% else %}
+                  <tr>
+                    <td colspan="7">
+                      {% if records_load_error %}
+                        Donation history could not be loaded.
+                      {% else %}
+                        No donations match your filters.
+                      {% endif %}
+                    </td>
+                  </tr>
+                {% endfor %}
               </tbody>
             </table>
           </div>
+
           <div class="table-pagination">
-            <p class="pagination-summary">Showing 1–10 of 24 entries</p>
-            <nav class="pagination" aria-label="Donation history pages">
-              <button type="button" class="page-btn" disabled>Previous</button>
-              <button type="button" class="page-btn active" aria-current="page">1</button>
-              <button type="button" class="page-btn">2</button>
-              <button type="button" class="page-btn">3</button>
-              <button type="button" class="page-btn">Next</button>
-            </nav>
+            <p class="pagination-summary">
+              Showing {{ first_result }}–{{ last_result }} of {{ total_donations }} entries
+            </p>
+            {% if total_pages > 1 %}
+              <nav class="pagination" aria-label="Donation history pages">
+                {% if page > 1 %}
+                  <a class="page-btn" href="{{ url_for('donate_history_page', page=page - 1, **history_filters) }}">Previous</a>
+                {% else %}
+                  <button type="button" class="page-btn" disabled>Previous</button>
+                {% endif %}
+                {% if pagination_pages[0] > 1 %}
+                  <a class="page-btn" href="{{ url_for('donate_history_page', page=1, **history_filters) }}">1</a>
+                  {% if pagination_pages[0] > 2 %}<span aria-hidden="true">…</span>{% endif %}
+                {% endif %}
+                {% for page_number in pagination_pages %}
+                  {% if page_number == page %}
+                    <span class="page-btn active" aria-current="page">{{ page_number }}</span>
+                  {% else %}
+                    <a class="page-btn" href="{{ url_for('donate_history_page', page=page_number, **history_filters) }}">{{ page_number }}</a>
+                  {% endif %}
+                {% endfor %}
+                {% if pagination_pages[-1] < total_pages %}
+                  {% if pagination_pages[-1] < total_pages - 1 %}<span aria-hidden="true">…</span>{% endif %}
+                  <a class="page-btn" href="{{ url_for('donate_history_page', page=total_pages, **history_filters) }}">{{ total_pages }}</a>
+                {% endif %}
+                {% if page < total_pages %}
+                  <a class="page-btn" href="{{ url_for('donate_history_page', page=page + 1, **history_filters) }}">Next</a>
+                {% else %}
+                  <button type="button" class="page-btn" disabled>Next</button>
+                {% endif %}
+              </nav>
+            {% endif %}
           </div>
         </section>
       </div>

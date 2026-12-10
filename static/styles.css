@@ -272,6 +272,18 @@ body.sidebar-menu-open {
   margin-bottom: 0;
 }
 
+.form-required-note {
+  margin: 0 0 18px;
+  color: #64748b;
+  font-size: 0.84rem;
+}
+
+.required-indicator {
+  margin-left: 2px;
+  color: #dc2626;
+  font-weight: 700;
+}
+
 .donation-wizard-heading {
   display: flex;
   justify-content: space-between;
@@ -797,6 +809,10 @@ body.sidebar-menu-open {
   font-size: 0.82rem;
   font-weight: 600;
   cursor: pointer;
+}
+
+.pagination a {
+  text-decoration: none;
 }
 
 .page-btn:hover:not(:disabled):not(.active) {

@@ -27,7 +27,7 @@
         <a href="{{ url_for('donate_page') }}" class="btn btn-secondary btn-sm donation-page-back">&larr; Back to donations</a>
         <div class="page-header">
           <h2>New donation</h2>
-          <p>Choose a campaign and donation type, add your details, and review before finishing.</p>
+          <p>Choose where your donation should go, add your details, and review before finishing.</p>
         </div>
 
         {% with messages = get_flashed_messages(with_categories=true) %}
@@ -40,12 +40,6 @@
           {% endif %}
         {% endwith %}
 
-        {% if not campaigns %}
-          <div class="login-messages" role="status">
-            <p>There are no active campaigns available for donations right now. Please ask an admin to add or activate a campaign.</p>
-          </div>
-        {% endif %}
-
         <section class="card donation-wizard" aria-labelledby="donation-form-title">
           <h3 class="sr-only" id="donation-form-title">New donation form</h3>
           <div class="donation-wizard-heading">
@@ -55,7 +49,7 @@
           <ol class="donation-progress" aria-label="Donation progress">
             <li class="is-current" data-step-indicator="0" aria-current="step">
               <span class="donation-step-number">1</span>
-              <span>Campaign &amp; type</span>
+              <span>Destination &amp; type</span>
             </li>
             <li data-step-indicator="1">
               <span class="donation-step-number">2</span>
@@ -67,35 +61,42 @@
             </li>
           </ol>
 
+          <p class="form-required-note"><span class="required-indicator" aria-hidden="true">*</span> Required. Fields marked <span class="field-optional">(optional)</span> can be left blank.</p>
+
           <form id="donation-wizard-form" method="post" enctype="multipart/form-data" novalidate>
             <section class="donation-step-panel" data-step="0" aria-labelledby="donation-step-one">
-              <h4 class="donation-step-title" id="donation-step-one" tabindex="-1">What would you like to support?</h4>
+              <h4 class="donation-step-title" id="donation-step-one" tabindex="-1">Where should your donation go?</h4>
               <div class="form-grid">
                 <div class="form-group full-width">
-                  <label for="user-campaign">Charitable campaign</label>
+                  <label for="campaign-search">Find a campaign <span class="field-optional">(optional)</span></label>
+                  <input type="search" id="campaign-search" autocomplete="off" placeholder="Search campaigns by name">
+                  <span id="campaign-search-empty" class="field-optional" hidden>No campaigns match your search. You can still choose the organization general fund.</span>
+                  <label for="user-campaign">Donation destination <span class="required-indicator" aria-hidden="true">*</span></label>
                   <select id="user-campaign" name="campaign" required>
-                    <option value="">Choose a campaign</option>
+                    <option value="">Choose an organization or campaign</option>
+                    <option value="organization">Organization general fund</option>
                     {% for campaign in campaigns %}
-                      <option value="{{ campaign.campaign_id }}">{{ campaign.campaign_name }}</option>
+                      <option value="{{ campaign.campaign_id }}" data-campaign-option>{{ campaign.campaign_name }}</option>
                     {% endfor %}
                   </select>
+                  <span class="field-optional">General donations are held by the organization and distributed where needed. Choose a campaign to direct your donation to a specific cause.</span>
                 </div>
 
                 <fieldset class="donation-type-fieldset form-group full-width">
-                  <legend>Donation type</legend>
+                  <legend>Donation type <span class="required-indicator" aria-hidden="true">*</span></legend>
                   <div class="donation-type-options">
                     <label class="donation-type-option">
                       <input type="radio" name="donation_type" value="Financial" required>
                       <span class="donation-type-copy">
                         <strong>Financial</strong>
-                        <span>Contribute money to the campaign.</span>
+                        <span>Contribute money to the organization or selected campaign.</span>
                       </span>
                     </label>
                     <label class="donation-type-option">
                       <input type="radio" name="donation_type" value="Non-Financial" required>
                       <span class="donation-type-copy">
                         <strong>Non-financial</strong>
-                        <span>Donate food, clothing, or other supplies.</span>
+                        <span>Donate goods to the organization or selected campaign.</span>
                       </span>
                     </label>
                   </div>
@@ -107,7 +108,7 @@
               <h4 class="donation-step-title" id="donation-step-two" tabindex="-1">Add your donation details</h4>
               <div class="form-grid">
                 <div class="form-group">
-                  <label for="donor-type">Donating as</label>
+                  <label for="donor-type">Donating as <span class="required-indicator" aria-hidden="true">*</span></label>
                   <select id="donor-type" name="donor_type" required>
                     <option value="">Choose a donor type</option>
                     <option value="Individual">Individual</option>
@@ -116,39 +117,40 @@
                 </div>
 
                 <div class="form-group full-width">
-                  <label for="donor-address">Address</label>
+                  <label for="donor-address">Address <span class="required-indicator" aria-hidden="true">*</span></label>
                   <textarea id="donor-address" name="address" maxlength="255" required placeholder="Enter your mailing or organisation address"></textarea>
                 </div>
 
                 <div class="form-group full-width" id="financial-fields" hidden>
-                  <label for="user-don-amount">Donation amount (RM)</label>
+                  <label for="user-don-amount">Donation amount (RM) <span class="required-indicator" aria-hidden="true">*</span></label>
                   <input type="number" id="user-don-amount" name="amount" min="1" step="0.01" placeholder="e.g. 100.00">
                 </div>
 
                 <div class="form-group full-width" id="non-financial-fields" hidden>
-                  <label for="user-don-items">What items would you like to donate?</label>
+                  <label for="user-don-items">What items would you like to donate? <span class="required-indicator" aria-hidden="true">*</span></label>
                   <textarea id="user-don-items" name="items" placeholder="Describe the items and quantities, e.g. 10 kg rice and 2 boxes of canned food"></textarea>
                 </div>
 
                 <div class="form-group full-width" id="financial-date-fields" hidden>
-                  <label for="financial-donation-date">Donation date</label>
+                  <label for="financial-donation-date">Donation date <span class="required-indicator" aria-hidden="true">*</span></label>
                   <input type="date" id="financial-donation-date" name="financial_date">
                 </div>
 
                 <div class="form-group full-width" id="financial-receipt-fields" hidden>
-                  <label for="user-don-receipt">Receipt (PDF, optional)</label>
+                  <label for="user-don-receipt">Receipt (PDF) <span class="field-optional">(optional)</span></label>
                   <input type="file" id="user-don-receipt" name="receipt" accept=".pdf,application/pdf">
-                  <span class="field-optional">Attach a PDF receipt for your financial donation.</span>
+                  <span class="field-optional">Optional: Attach a PDF receipt for your financial donation.</span>
                 </div>
 
                 <div class="form-group full-width" id="non-financial-date-fields" hidden>
-                  <label for="user-don-date">Preferred donation date</label>
+                  <label for="user-don-date">Preferred donation date <span class="required-indicator" aria-hidden="true">*</span></label>
                   <input type="date" id="user-don-date" name="preferred_date">
                 </div>
 
                 <div class="form-group full-width">
                   <label for="user-don-notes">Additional notes <span class="field-optional">(optional)</span></label>
                   <textarea id="user-don-notes" name="notes" placeholder="Add any useful notes for the charity"></textarea>
+                  <span class="field-optional">Optional: Add any extra information for the charity.</span>
                 </div>
               </div>
             </section>
@@ -157,7 +159,7 @@
               <h4 class="donation-step-title" id="donation-step-three" tabindex="-1">Review your donation</h4>
               <p class="donation-review-intro">Please check these details before finishing.</p>
               <dl class="donation-review-list">
-                <div><dt>Campaign</dt><dd id="review-campaign"></dd></div>
+                <div><dt>Destination</dt><dd id="review-campaign"></dd></div>
                 <div><dt>Donation type</dt><dd id="review-type"></dd></div>
                 <div><dt>Donating as</dt><dd id="review-donor-type"></dd></div>
                 <div><dt>Address</dt><dd id="review-address"></dd></div>
@@ -172,7 +174,7 @@
             <div class="donation-wizard-feedback" id="donation-wizard-feedback" role="status" hidden></div>
             <div class="form-actions donation-wizard-actions">
               <button type="button" class="btn btn-secondary" id="donation-previous" hidden>Back</button>
-              <button type="button" class="btn btn-primary" id="donation-next" {% if not campaigns %}disabled{% endif %}>Continue</button>
+              <button type="button" class="btn btn-primary" id="donation-next">Continue</button>
               <button type="submit" class="btn btn-primary" id="donation-finish" hidden>Submit donation</button>
             </div>
           </form>
@@ -199,6 +201,12 @@
       const financialDateInput = document.getElementById("financial-donation-date");
       const preferredDateInput = document.getElementById("user-don-date");
       const receiptInput = document.getElementById("user-don-receipt");
+      const campaignInput = document.getElementById("user-campaign");
+      const campaignSearchInput = document.getElementById("campaign-search");
+      const campaignSearchEmpty = document.getElementById("campaign-search-empty");
+      const campaignOptions = Array.from(
+        campaignInput.querySelectorAll("[data-campaign-option]")
+      );
       let currentStep = 0;
 
       const selectedType = () => typeInputs.find((input) => input.checked)?.value || "";
@@ -236,7 +244,6 @@
 
       const updateReview = () => {
         const type = selectedType();
-        const campaignInput = document.getElementById("user-campaign");
         document.getElementById("review-campaign").textContent =
           campaignInput.selectedOptions[0]?.textContent.trim() || "";
         document.getElementById("review-type").textContent = type;
@@ -312,6 +319,21 @@
 
       typeInputs.forEach((input) => input.addEventListener("change", updateDetailsFields));
       receiptInput.addEventListener("change", () => receiptInput.setCustomValidity(""));
+      campaignSearchInput.addEventListener("input", () => {
+        const query = campaignSearchInput.value.trim().toLocaleLowerCase();
+        let visibleCampaignCount = 0;
+        campaignOptions.forEach((option) => {
+          const matches = option.textContent.trim().toLocaleLowerCase().includes(query);
+          option.hidden = !matches;
+          if (matches) {
+            visibleCampaignCount += 1;
+          }
+          if (!matches && option.selected) {
+            campaignInput.value = "";
+          }
+        });
+        campaignSearchEmpty.hidden = !query || visibleCampaignCount > 0;
+      });
 
       nextButton.addEventListener("click", () => {
         if (validateCurrentStep()) {

@@ -27,41 +27,166 @@
         <a href="{{ url_for('donate_page') }}" class="btn btn-secondary btn-sm donation-page-back">&larr; Back to donations</a>
         <div class="page-header">
           <h2>Update a pending donation</h2>
-          <p>Change the campaign or details for a donation that is still awaiting verification.</p>
+          <p>Change the destination or details for a donation that is still awaiting verification.</p>
         </div>
 
-        <section class="card">
-          <form>
-            <div class="form-grid">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            {% for category, message in messages %}
+              <div class="login-messages{% if category == 'success' %} login-messages-success{% endif %}" role="status">
+                <p>{{ message }}</p>
+              </div>
+            {% endfor %}
+          {% endif %}
+        {% endwith %}
+
+        {% if pending_donations %}
+          <section class="card">
+            <form method="get" action="{{ url_for('donate_update_page') }}" class="form-grid">
               <div class="form-group">
-                <label for="edit-don-id">Pending donation</label>
-                <select id="edit-don-id">
-                  <option>DON-19830</option>
-                  <option>DON-9999</option>
-                  <option>DON-1111</option>
+                <label for="pending-donation">Pending donation</label>
+                <select id="pending-donation" name="donation_id" required>
+                  {% for donation in pending_donations %}
+                    <option value="{{ donation.donation_id }}" {% if selected_donation and donation.donation_id == selected_donation.donation_id %}selected{% endif %}>
+                      #{{ donation.donation_id }} · {{ donation.campaign_name }} · {{ donation.donation_date }}
+                    </option>
+                  {% endfor %}
                 </select>
+                <span class="field-optional">Choose a pending donation, then load it to edit its details.</span>
               </div>
-              <div class="form-group">
-                <label for="edit-don-campaign">Campaign</label>
-                <select id="edit-don-campaign">
-                  <option selected>Community Food Bank Drive</option>
-                  <option>Penang Flood Relief Fund</option>
-                  <option>Back-to-School Youth Support</option>
-                </select>
+              <div class="form-group form-actions">
+                <button type="submit" class="btn btn-secondary">Load selected donation</button>
               </div>
-              <div class="form-group">
-                <label for="edit-don-details">Updated amount or item details</label>
-                <input type="text" id="edit-don-details" value="10 Boxes Canned Food &amp; Rice">
-              </div>
-            </div>
-            <div class="form-actions">
-              <button type="submit" class="btn btn-primary">Save Changes</button>
-              <button type="button" class="btn btn-delete">Cancel Donation</button>
-            </div>
-          </form>
-        </section>
+            </form>
+          </section>
+
+          {% if selected_donation %}
+            <section class="card">
+              <form method="post" action="{{ url_for('save_pending_donation') }}" enctype="multipart/form-data">
+                <input type="hidden" name="donation_id" value="{{ selected_donation.donation_id }}">
+                {% if selected_donation.campaign_id is none %}
+                  {% set current_campaign_value = 'organization' %}
+                {% else %}
+                  {% set current_campaign_value = selected_donation.campaign_id|string %}
+                {% endif %}
+                {% set selected_campaign_value = form_values.get('campaign_id', current_campaign_value)|string %}
+                <div class="form-grid">
+                  <div class="form-group full-width">
+                    <label for="edit-campaign-search">Find a campaign <span class="field-optional">(optional)</span></label>
+                    <input type="search" id="edit-campaign-search" autocomplete="off" placeholder="Search campaigns by name">
+                    <span id="edit-campaign-search-empty" class="field-optional" hidden>No campaigns match your search. You can still choose the organization general fund.</span>
+                    <label for="edit-don-campaign">Donation destination <span class="required-indicator" aria-hidden="true">*</span></label>
+                    <select id="edit-don-campaign" name="campaign_id" required>
+                      <option value="organization" {% if selected_campaign_value == 'organization' %}selected{% endif %}>
+                        Organization general fund
+                      </option>
+                      {% for campaign in campaigns %}
+                        <option value="{{ campaign.campaign_id }}" data-campaign-option {% if selected_campaign_value == campaign.campaign_id|string %}selected{% endif %}>
+                          {{ campaign.campaign_name }}
+                        </option>
+                      {% endfor %}
+                    </select>
+                    <span class="field-optional">A selected campaign must be active for the donation date.</span>
+                  </div>
+
+                  <div class="form-group">
+                    <label>Donation type</label>
+                    <input type="text" value="{{ 'Financial' if selected_donation.donation_type == 'Monetary' else 'Non-financial' }}" readonly>
+                    <span class="field-optional">Donation type cannot be changed after submission.</span>
+                  </div>
+
+                  <div class="form-group">
+                    <label for="edit-donor-type">Donating as <span class="required-indicator" aria-hidden="true">*</span></label>
+                    <select id="edit-donor-type" name="donor_type" required>
+                      <option value="">Choose a donor type</option>
+                      <option value="Individual" {% if form_values.get('donor_type', selected_donation.donor_type) == 'Individual' %}selected{% endif %}>Individual</option>
+                      <option value="Organisation" {% if form_values.get('donor_type', selected_donation.donor_type) == 'Organisation' %}selected{% endif %}>Organisation</option>
+                    </select>
+                  </div>
+
+                  <div class="form-group full-width">
+                    <label for="edit-donor-address">Address <span class="required-indicator" aria-hidden="true">*</span></label>
+                    <textarea id="edit-donor-address" name="address" maxlength="255" required>{{ form_values.get('address', selected_donation.address) }}</textarea>
+                    <span class="field-optional">Changes to donor type and address update your donor profile.</span>
+                  </div>
+
+                  {% if selected_donation.donation_type == 'Monetary' %}
+                    <div class="form-group">
+                      <label for="edit-don-details">Updated amount (RM) <span class="required-indicator" aria-hidden="true">*</span></label>
+                      <input type="number" id="edit-don-details" name="details" value="{{ form_values.get('details', selected_donation.amount) }}" min="0.01" max="9999999999.99" step="0.01" required>
+                    </div>
+                  {% else %}
+                    <div class="form-group full-width">
+                      <label for="edit-don-details">Updated item details <span class="required-indicator" aria-hidden="true">*</span></label>
+                      <textarea id="edit-don-details" name="details" maxlength="255" required>{{ form_values.get('details', selected_donation.item_description) }}</textarea>
+                    </div>
+                  {% endif %}
+
+                  <div class="form-group">
+                    <label for="edit-donation-date">Donation date <span class="required-indicator" aria-hidden="true">*</span></label>
+                    <input type="date" id="edit-donation-date" name="donation_date" value="{{ form_values.get('donation_date', selected_donation.donation_date) }}" max="{{ today }}" required>
+                  </div>
+
+                  {% if selected_donation.donation_type == 'Monetary' %}
+                    <div class="form-group full-width">
+                      <label for="edit-don-receipt">Replacement receipt (PDF) <span class="field-optional">(optional)</span></label>
+                      <input type="file" id="edit-don-receipt" name="receipt" accept=".pdf,application/pdf">
+                      {% if selected_donation.receipt_file_name %}
+                        <span class="field-optional">Current receipt: {{ selected_donation.receipt_file_name }}. Uploading a PDF replaces it; leave blank to keep it.</span>
+                      {% else %}
+                        <span class="field-optional">Upload a PDF receipt. Leave blank if you do not have one.</span>
+                      {% endif %}
+                    </div>
+                  {% endif %}
+
+                  <div class="form-group full-width">
+                    <label for="edit-don-notes">Additional notes <span class="field-optional">(optional)</span></label>
+                    <textarea id="edit-don-notes" name="notes" maxlength="2000">{{ form_values.get('notes', selected_donation.notes or '') }}</textarea>
+                  </div>
+                </div>
+
+                <div class="form-actions">
+                  <button type="submit" class="btn btn-primary">Save Changes</button>
+                  <button type="reset" class="btn btn-secondary">Discard Changes</button>
+                </div>
+              </form>
+            </section>
+          {% endif %}
+        {% else %}
+          <section class="card">
+            <h3>No pending donations</h3>
+            <p>You do not have any donations awaiting verification that can be updated.</p>
+            <a href="{{ url_for('donate_new_page') }}" class="btn btn-primary">Start a donation</a>
+          </section>
+        {% endif %}
       </div>
     </main>
   </div>
+  <script>
+    (() => {
+      const campaignSelect = document.getElementById("edit-don-campaign");
+      const campaignSearch = document.getElementById("edit-campaign-search");
+      const noCampaignsMessage = document.getElementById("edit-campaign-search-empty");
+      const campaignOptions = Array.from(
+        campaignSelect.querySelectorAll("[data-campaign-option]")
+      );
+
+      campaignSearch.addEventListener("input", () => {
+        const query = campaignSearch.value.trim().toLocaleLowerCase();
+        let visibleCampaignCount = 0;
+        campaignOptions.forEach((option) => {
+          const matches = option.textContent.trim().toLocaleLowerCase().includes(query);
+          option.hidden = !matches;
+          if (matches) {
+            visibleCampaignCount += 1;
+          }
+          if (!matches && option.selected) {
+            campaignSelect.value = "";
+          }
+        });
+        noCampaignsMessage.hidden = !query || visibleCampaignCount > 0;
+      });
+    })();
+  </script>
 </body>
 </html>
