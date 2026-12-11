@@ -118,7 +118,7 @@
             <div class="form-actions">
               <button type="submit" id="distribution-submit-button" class="btn btn-primary"
                       {% if records_load_error %}disabled{% endif %}>
-                {{ "Create Record &amp; Approve Request" if form_values.get('aid_request_id') else "Create Record" }}
+                {{ "Save Requests" if form_values.get('aid_request_id') else "Create Record" }}
               </button>
               <button type="reset" class="btn btn-secondary">Clear Form</button>
               {% if form_values.get('aid_request_id') %}
@@ -351,7 +351,7 @@
       distributionRecordId.value = "";
       distributionForm.action = createAction;
       distributionSubmitButton.textContent = isAidRequestFulfillment
-        ? "Create Record & Approve Request"
+        ? "Save Requests"
         : "Create Record";
       distributionFormTitle.textContent = isAidRequestFulfillment
         ? "Fulfill Aid Request"
