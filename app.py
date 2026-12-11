@@ -1210,7 +1210,38 @@ def donate_history_page():
 @app.route("/assistance-distribution")
 @role_required("Admin")
 def assistance_distribution_page():
-    return render_template("assistance-distribution.html")
+    remaining_stock = {}
+    pending_aid_request_count = None
+    try:
+        with engine.connect() as conn:
+            remaining_stock = {
+                row["assistance_type"]: row["remaining_quantity"]
+                for row in conn.execute(
+                    text("""
+                        SELECT assistance_type, remaining_quantity
+                        FROM assistance_inventory
+                    """)
+                ).mappings().all()
+            }
+            pending_aid_request_count = conn.execute(
+                text("""
+                    SELECT COUNT(*)
+                    FROM aid_requests
+                    WHERE status = 'Pending Review'
+                """)
+            ).scalar_one()
+    except SQLAlchemyError:
+        app.logger.exception("Could not load assistance inventory or pending aid requests.")
+        flash(
+            "Assistance inventory or pending aid requests could not be loaded. Please try again.",
+            "error",
+        )
+
+    return render_template(
+        "assistance-distribution.html",
+        remaining_stock=remaining_stock,
+        pending_aid_request_count=pending_aid_request_count,
+    )
 
 
 @app.route("/assistance-distribution/distribution-records")
@@ -1263,6 +1294,7 @@ def distribution_records_page():
         "beneficiary": aid_request["requester_name"] or "Unknown user",
         "assistance_type": assistance_type_id,
         "quantity": aid_request["quantity"],
+        "distribution_date": date.today().isoformat(),
         "notes": aid_request["details"],
     }
     flash(
@@ -1503,7 +1535,7 @@ def create_distribution_record():
     elif distribution_date is None:
         error = "Enter a valid distribution date."
     elif len(notes) > 2000:
-        error = "Distribution notes must be 2,000 characters or fewer."
+        error = "Location must be 2,000 characters or fewer."
     else:
         error = None
 
@@ -1759,7 +1791,7 @@ def update_distribution_record():
     elif distribution_date is None:
         error = "Enter a valid distribution date."
     elif len(notes) > 2000:
-        error = "Distribution notes must be 2,000 characters or fewer."
+        error = "Location must be 2,000 characters or fewer."
     else:
         error = None
 
@@ -3269,7 +3301,7 @@ def request_aid_page():
             flash("Enter a whole-number quantity greater than zero.", "error")
             return redirect(url_for("request_aid_submit_page"))
         if not details or len(details) > 2000:
-            flash("Enter assistance details of 1 to 2,000 characters.", "error")
+            flash("Enter a location of 1 to 2,000 characters.", "error")
             return redirect(url_for("request_aid_submit_page"))
 
         try:

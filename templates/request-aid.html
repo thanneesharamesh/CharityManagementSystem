@@ -33,6 +33,9 @@
       <div class="module-wrapper">
         {% include "_account_toolbar.html" %}
         <section aria-labelledby="request-aid-heading">
+          {% if is_admin %}
+            <a href="{{ url_for('assistance_distribution_page') }}" class="btn btn-secondary btn-sm">&larr; Back to Assistance Distribution</a>
+          {% endif %}
           <div class="page-header">
             <h2 id="request-aid-heading">{{ "Review Aid Requests" if is_admin else "Request Aid" }}</h2>
             <p>
@@ -83,9 +86,9 @@
                            value="{{ editing_request.quantity if editing_request else '' }}" required>
                   </div>
                   <div class="form-group full-width">
-                    <label for="request-details">Assistance Details &amp; Reason</label>
+                    <label for="request-details">Location</label>
                     <textarea id="request-details" name="request_details" rows="3" maxlength="2000"
-                              placeholder="Describe your household needs and required quantity..." required>{{ editing_request.details if editing_request else '' }}</textarea>
+                              placeholder="Enter your home or delivery location..." required>{{ editing_request.details if editing_request else '' }}</textarea>
                   </div>
                 </div>
                 <div class="form-actions">
@@ -157,7 +160,7 @@
                       <td>
                         {{ aid_request.assistance_type }} ({{ aid_request.quantity }}
                         {{ 'unit' if aid_request.quantity == 1 else 'units' }})<br>
-                        <small>{{ aid_request.details }}</small>
+                        <small>Location: {{ aid_request.details }}</small>
                       </td>
                       <td>{{ aid_request.submitted_date.isoformat() }}</td>
                       <td>

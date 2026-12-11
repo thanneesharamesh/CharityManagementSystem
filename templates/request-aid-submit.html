@@ -27,7 +27,7 @@
         <a href="{{ url_for('request_aid_page') }}" class="btn btn-secondary btn-sm">&larr; Back to Request Aid</a>
         <div class="page-header">
           <h2>{{ "Update Aid Request" if editing_request else "Submit Aid Request" }}</h2>
-          <p>Provide the assistance you need and a reason for your request.</p>
+          <p>Provide the assistance you need and where it should be delivered.</p>
         </div>
 
         {% with messages = get_flashed_messages(with_categories=true) %}
@@ -69,9 +69,9 @@
                        value="{{ editing_request.quantity if editing_request else '' }}" required>
               </div>
               <div class="form-group full-width">
-                <label for="request-details">Assistance Details &amp; Reason</label>
+                <label for="request-details">Location</label>
                 <textarea id="request-details" name="request_details" rows="3" maxlength="2000"
-                          placeholder="Describe your household needs and required quantity..."
+                          placeholder="Enter your home or delivery location..."
                           required>{{ editing_request.details if editing_request else '' }}</textarea>
               </div>
             </div>
