@@ -431,7 +431,7 @@
                       <td>{{ donation.donation_date }}</td>
                       <td><span class="badge {% if donation.status == 'Verified' %}badge-green{% elif donation.status == 'Rejected' %}badge-red{% else %}badge-yellow{% endif %}">{{ 'Pending Verification' if donation.status == 'Pending' else donation.status }}</span></td>
                       <td class="actions-cell">
-                        {% if donation.receipt_file_name %}<a class="btn btn-sm btn-secondary" href="{{ url_for('download_donation_receipt', donation_id=donation.donation_id) }}">Receipt</a>{% endif %}
+                        {% if donation.receipt_file_name %}<a class="btn btn-sm btn-secondary" href="{{ url_for('download_admin_donation_receipt', donation_id=donation.donation_id) }}">Receipt</a>{% endif %}
                         <a class="btn btn-sm btn-edit" href="{{ url_for('donor_beneficiary_management_page', section='donations', view='donation-add', edit_donation=donation.donation_id) }}">Update</a>
                         <form method="post" action="{{ url_for('donor_beneficiary_management_page') }}" class="table-inline-form" onsubmit="return confirm('Delete this donation and its receipt?');">
                           <input type="hidden" name="csrf" value="{{ csrf }}">

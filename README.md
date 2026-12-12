@@ -47,10 +47,15 @@ SUPABASE_URL=https://your-project.supabase.co
 SUPABASE_KEY=your-supabase-publishable-or-anon-key
 DATABASE_URL=your-postgresql-connection-url
 SECRET_KEY=your-flask-secret-key
+APP_BASE_URL=http://127.0.0.1:5000
 ```
 
 Use the Supabase project's publishable (or legacy anon) key, never its
 `service_role` key. Install dependencies with `pip install -r requirements.txt`.
+Set `APP_BASE_URL` to the public origin where this Flask app is hosted. Add
+`<APP_BASE_URL>/reset-password` to the Supabase project's allowed redirect URLs
+(for example, `http://127.0.0.1:5000/reset-password` for local development).
+Use your HTTPS production origin when deploying.
 Running `python app.py` initializes the profile, aid-request, distribution-record,
 assistance-history, and assistance-inventory tables, seeds the sample distribution
 rows and initial remaining stock, and removes the legacy local password-hash

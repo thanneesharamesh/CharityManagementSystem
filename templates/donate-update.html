@@ -73,8 +73,14 @@
                 <div class="form-grid">
                   <div class="form-group full-width">
                     <label for="edit-campaign-search">Find a campaign <span class="field-optional">(optional)</span></label>
-                    <input type="search" id="edit-campaign-search" autocomplete="off" placeholder="Search campaigns by name">
+                    <input type="search" id="edit-campaign-search" autocomplete="off" placeholder="Search campaigns by name"
+                           role="combobox" aria-controls="edit-campaign-search-results" aria-autocomplete="list"
+                           aria-haspopup="listbox" aria-expanded="false">
+                    <span id="edit-campaign-search-hint" class="field-optional">Type a campaign name to see matching campaigns here.</span>
+                    <div id="edit-campaign-search-results" class="campaign-search-results" role="listbox"
+                         aria-label="Matching campaigns" hidden></div>
                     <span id="edit-campaign-search-empty" class="field-optional" hidden>No campaigns match your search. You can still choose the organization general fund.</span>
+                    <span id="edit-campaign-search-selection" class="campaign-search-selection" role="status" hidden></span>
                     <label for="edit-don-campaign">Donation destination <span class="required-indicator" aria-hidden="true">*</span></label>
                     <select id="edit-don-campaign" name="campaign_id" required>
                       <option value="organization" {% if selected_campaign_value == 'organization' %}selected{% endif %}>
@@ -86,7 +92,7 @@
                         </option>
                       {% endfor %}
                     </select>
-                    <span class="field-optional">A selected campaign must be active for the donation date.</span>
+                    <span class="field-optional">Select a matching campaign above or use this list. The campaign must be active for the donation date.</span>
                   </div>
 
                   <div class="form-group">
@@ -107,7 +113,6 @@
                   <div class="form-group full-width">
                     <label for="edit-donor-address">Address <span class="required-indicator" aria-hidden="true">*</span></label>
                     <textarea id="edit-donor-address" name="address" maxlength="255" required>{{ form_values.get('address', selected_donation.address) }}</textarea>
-                    <span class="field-optional">Changes to donor type and address update your donor profile.</span>
                   </div>
 
                   {% if selected_donation.donation_type == 'Monetary' %}
@@ -167,25 +172,86 @@
       const campaignSelect = document.getElementById("edit-don-campaign");
       const campaignSearch = document.getElementById("edit-campaign-search");
       const noCampaignsMessage = document.getElementById("edit-campaign-search-empty");
+      const campaignSearchHint = document.getElementById("edit-campaign-search-hint");
+      const campaignSearchResults = document.getElementById("edit-campaign-search-results");
+      const campaignSearchSelection = document.getElementById("edit-campaign-search-selection");
       const campaignOptions = Array.from(
         campaignSelect.querySelectorAll("[data-campaign-option]")
       );
 
-      campaignSearch.addEventListener("input", () => {
-        const query = campaignSearch.value.trim().toLocaleLowerCase();
-        let visibleCampaignCount = 0;
-        campaignOptions.forEach((option) => {
-          const matches = option.textContent.trim().toLocaleLowerCase().includes(query);
-          option.hidden = !matches;
-          if (matches) {
-            visibleCampaignCount += 1;
-          }
-          if (!matches && option.selected) {
-            campaignSelect.value = "";
-          }
+      const updateCampaignSelection = () => {
+        const selectedOption = campaignSelect.selectedOptions[0];
+        campaignSearchSelection.hidden = !campaignSelect.value;
+        if (campaignSelect.value) {
+          campaignSearchSelection.textContent =
+            `Selected destination: ${selectedOption.textContent.trim()}`;
+        }
+        campaignSearchResults.querySelectorAll("[data-campaign-result]").forEach((button) => {
+          button.setAttribute(
+            "aria-selected",
+            String(button.dataset.campaignResult === campaignSelect.value)
+          );
         });
-        noCampaignsMessage.hidden = !query || visibleCampaignCount > 0;
+      };
+
+      const renderCampaignResults = () => {
+        const query = campaignSearch.value.trim().toLocaleLowerCase();
+        campaignSearchResults.replaceChildren();
+        campaignSearchHint.hidden = Boolean(query);
+        noCampaignsMessage.hidden = true;
+        campaignSearchResults.hidden = true;
+        campaignSearch.setAttribute("aria-expanded", "false");
+
+        if (!query) {
+          return;
+        }
+
+        const matchingOptions = campaignOptions.filter((option) =>
+          option.textContent.trim().toLocaleLowerCase().includes(query)
+        );
+        if (!matchingOptions.length) {
+          noCampaignsMessage.hidden = false;
+          return;
+        }
+
+        matchingOptions.forEach((option) => {
+          const result = document.createElement("button");
+          result.type = "button";
+          result.className = "campaign-search-result";
+          result.setAttribute("role", "option");
+          result.setAttribute(
+            "aria-selected",
+            String(option.value === campaignSelect.value)
+          );
+          result.dataset.campaignResult = option.value;
+          result.textContent = option.textContent.trim();
+          result.addEventListener("click", () => {
+            campaignSelect.value = option.value;
+            updateCampaignSelection();
+            campaignSelect.dispatchEvent(new Event("change", { bubbles: true }));
+          });
+          campaignSearchResults.appendChild(result);
+        });
+        campaignSearchResults.hidden = false;
+        campaignSearch.setAttribute("aria-expanded", "true");
+      };
+
+      campaignSearch.addEventListener("input", renderCampaignResults);
+      campaignSearch.addEventListener("keydown", (event) => {
+        const firstResult = campaignSearchResults.querySelector("[data-campaign-result]");
+        if (event.key === "ArrowDown" && firstResult) {
+          event.preventDefault();
+          firstResult.focus();
+        } else if (event.key === "Enter" && firstResult) {
+          event.preventDefault();
+          firstResult.click();
+        } else if (event.key === "Escape" && campaignSearch.value) {
+          campaignSearch.value = "";
+          renderCampaignResults();
+        }
       });
+      campaignSelect.addEventListener("change", updateCampaignSelection);
+      updateCampaignSelection();
     })();
   </script>
 </body>

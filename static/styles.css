@@ -417,6 +417,53 @@ body.sidebar-menu-open {
   font-weight: 400;
 }
 
+.campaign-search-results {
+  display: grid;
+  max-height: 220px;
+  overflow-y: auto;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  background-color: #ffffff;
+}
+
+.campaign-search-results[hidden] {
+  display: none;
+}
+
+.campaign-search-result {
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  border-bottom: 1px solid #e2e8f0;
+  background-color: #ffffff;
+  color: #1e293b;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.campaign-search-result:last-child {
+  border-bottom: 0;
+}
+
+.campaign-search-result:hover,
+.campaign-search-result:focus-visible {
+  background-color: #eff6ff;
+  outline: none;
+}
+
+.campaign-search-result[aria-selected="true"] {
+  background-color: #dbeafe;
+  color: #1d4ed8;
+  font-weight: 600;
+}
+
+.campaign-search-selection {
+  color: #1d4ed8;
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
 .donation-review-intro {
   margin: -8px 0 16px;
 }
