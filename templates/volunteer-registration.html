@@ -3,15 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Charity Management System</title>
+  <title>Volunteer Registration | Charity Management</title>
   <script>document.documentElement.classList.add("has-sidebar-menu");</script>
   <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
   <script src="{{ url_for('static', filename='sidebar.js') }}" defer></script>
-  <style>
-    .tab-btn { border: none; }
-    .tab-btn.selected { background: #0f172a; color: white; }
-  </style>
 </head>
+
 <body>
   <div class="app-layout">
     <aside class="sidebar">
@@ -27,118 +24,304 @@
     </aside>
 
     <main class="main-content">
-      <div class="module-wrapper">
+      <div class="module-wrapper donate-module-wrapper">
         {% include "_account_toolbar.html" %}
 
-        <div class="page-header">
-          <h2>Volunteer Registration</h2>
-          <p>Register as a volunteer and manage your volunteering activities.</p>
-        </div>
-
-        {% for category, message in get_flashed_messages(with_categories=true) %}
-          <div class="card" role="alert">{{ message }}</div>
-        {% endfor %}
-
-        <!-- Summary Cards -->
-        <div class="stats-grid">
-          <div class="stat-card">
-            <div class="stat-label">Registration Status</div>
-            <div class="stat-value">
-              {{ volunteer.status if volunteer else "Not Registered" }}
-            </div>
+        {% if not tab %}
+          <div class="page-header">
+            <h2>Volunteering</h2>
+            <p>Choose what you would like to do.</p>
           </div>
 
-          <div class="stat-card">
-            <div class="stat-label">Assigned Campaigns</div>
-            <div class="stat-value">
-              {{ assignments|rejectattr("status","equalto","Cancelled")|map(attribute="campaign_id")|unique|list|length }}
-            </div>
+          <div class="donation-choice-grid">
+            <a class="donation-choice-card"
+               href="{{ url_for('volunteer_registration_page', tab='volunteer') }}">
+              <span class="donation-choice-icon" aria-hidden="true">&#9825;</span>
+              <strong>Volunteer Registration</strong>
+              <span>Register your skills and availability, or update your existing registration.</span>
+              <span class="donation-choice-arrow">Manage registration &rarr;</span>
+            </a>
+
+            <a class="donation-choice-card"
+               href="{{ url_for('volunteer_registration_page', tab='assignments') }}">
+              <span class="donation-choice-icon" aria-hidden="true">&#9638;</span>
+              <strong>Join Campaigns &amp; History</strong>
+              <span>Apply for available campaigns and review your assignments.</span>
+              <span class="donation-choice-arrow">View campaigns &rarr;</span>
+            </a>
           </div>
 
-          <div class="stat-card">
-            <div class="stat-label">Completed Assignments</div>
-            <div class="stat-value">
-              {{ assignments|selectattr("status","equalto","Completed")|list|length }}
-            </div>
-          </div>
-        </div>
+        {% else %}
 
-        <!-- Navigation Tabs -->
-        <div class="tab-bar">
-          <a class="tab-btn {{ 'selected' if tab != 'assignments' else '' }}"
-             href="{{ url_for('volunteer_registration_page', tab='volunteer') }}">
-            Volunteer Management
+          <a href="{{ url_for('volunteer_registration_page') }}"
+             class="btn btn-secondary btn-sm donation-page-back">
+            &larr; Back to volunteering
           </a>
 
-          <a class="tab-btn {{ 'selected' if tab == 'assignments' else '' }}"
-             href="{{ url_for('volunteer_registration_page', tab='assignments') }}">
-            My Assignments
-          </a>
-        </div>
+          {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+              {% for category, message in messages %}
+                <div class="login-messages{% if category == 'success' %} login-messages-success{% endif %}" role="status">
+                  <p>{{ message }}</p>
+                </div>
+              {% endfor %}
+            {% endif %}
+          {% endwith %}
 
-        {% if tab != "assignments" %}
+          <div class="page-header">
+            {% if tab == "assignments" %}
+              <h2>Join Campaigns &amp; My Assignments</h2>
+              <p>Apply for campaigns and view your assigned roles.</p>
+            {% else %}
+              <h2>Volunteer Registration</h2>
+              <p>Manage your skills and availability for volunteer activities.</p>
+            {% endif %}
+          </div>
+
+          {% if tab != "assignments" %}
+
+          <!-- Summary Cards -->
+          <div class="stats-grid">
+            <div class="stat-card">
+              <div class="stat-label">Registration Status</div>
+              <div class="stat-value">
+                {{ volunteer.status if volunteer else "Not Registered" }}
+              </div>
+            </div>
+
+            <div class="stat-card">
+              <div class="stat-label">Assigned Campaigns</div>
+              <div class="stat-value">
+                {{ assignments|rejectattr("status","equalto","Cancelled")|map(attribute="campaign_id")|unique|list|length }}
+              </div>
+            </div>
+
+            <div class="stat-card">
+              <div class="stat-label">Completed Assignments</div>
+              <div class="stat-value">
+                {{ assignments|selectattr("status","equalto","Completed")|list|length }}
+              </div>
+            </div>
+          </div>
 
           <!-- Volunteer Registration Form -->
           {% if not volunteer or volunteer.status == "Withdrawn" or editing %}
-          <div class="card">
-            <h3 class="card-title">
-              {{ "Update Registration" if editing else "Volunteer Registration Form" }}
+
+          <section class="card donation-wizard" aria-labelledby="volunteer-form-title">
+
+            <h3 class="sr-only" id="volunteer-form-title">
+              {{ "Update Registration" if editing else "Volunteer Registration" }}
             </h3>
 
-            <p>Your registration uses your existing account details.</p>
+            <div class="donation-wizard-heading">
+              <p class="donation-step-caption" id="volunteer-step-caption">
+                Step 1 of 3
+              </p>
+            </div>
 
-            <form method="post" action="{{ url_for('volunteer_registration_page') }}">
+            <ol class="donation-progress" aria-label="Volunteer registration progress">
+
+              <li class="is-current" data-volunteer-step-indicator="0" aria-current="step">
+                <span class="donation-step-number">1</span>
+                <span>Availability</span>
+              </li>
+
+              <li data-volunteer-step-indicator="1">
+                <span class="donation-step-number">2</span>
+                <span>Skills &amp; Date</span>
+              </li>
+
+              <li data-volunteer-step-indicator="2">
+                <span class="donation-step-number">3</span>
+                <span>Review</span>
+              </li>
+
+            </ol>
+
+            <p class="form-required-note">
+              <span class="required-indicator" aria-hidden="true">*</span>
+              Required fields
+            </p>
+
+            <form id="volunteer-wizard-form"
+                  method="post"
+                  action="{{ url_for('volunteer_registration_page') }}"
+                  novalidate>
+
               <input type="hidden" name="csrf" value="{{ csrf }}">
+              <input type="hidden" name="return_tab" value="volunteer">
 
               <input type="hidden" name="action"
                      value="{{ 'update' if volunteer and volunteer.status == 'Registered' else 'register' }}">
 
-              <div class="form-grid">
+              <!-- Step 1 -->
+              <section class="volunteer-step-panel"
+                       data-volunteer-step="0"
+                       aria-labelledby="volunteer-step-one">
 
-                <div class="form-group">
-                  <label for="availability">Availability</label>
+                <h4 class="donation-step-title" id="volunteer-step-one" tabindex="-1">
+                  When are you available?
+                </h4>
 
-                  <select id="availability" name="availability" required>
-                    <option {% if volunteer.availability == 'Weekdays' %}selected{% endif %}>
-                      Weekdays
-                    </option>
+                <div class="form-grid">
+                  <fieldset class="donation-type-fieldset form-group full-width">
 
-                    <option {% if volunteer.availability == 'Weekends' %}selected{% endif %}>
-                      Weekends
-                    </option>
+                    <legend>
+                      Availability
+                      <span class="required-indicator" aria-hidden="true">*</span>
+                    </legend>
 
-                    <option {% if volunteer.availability == 'Flexible' %}selected{% endif %}>
-                      Flexible
-                    </option>
-                  </select>
+                    <div class="donation-type-options">
+
+                      <label class="donation-type-option">
+                        <input type="radio"
+                               name="availability"
+                               value="Weekdays"
+                               {% if volunteer and volunteer.availability == 'Weekdays' %}checked{% endif %}
+                               required>
+
+                        <span class="donation-type-copy">
+                          <strong>Weekdays</strong>
+                          <span>Available Monday to Friday.</span>
+                        </span>
+                      </label>
+
+                      <label class="donation-type-option">
+                        <input type="radio"
+                               name="availability"
+                               value="Weekends"
+                               {% if volunteer and volunteer.availability == 'Weekends' %}checked{% endif %}
+                               required>
+
+                        <span class="donation-type-copy">
+                          <strong>Weekends</strong>
+                          <span>Available on Saturday and Sunday.</span>
+                        </span>
+                      </label>
+
+                      <label class="donation-type-option">
+                        <input type="radio"
+                               name="availability"
+                               value="Flexible"
+                               {% if volunteer and volunteer.availability == 'Flexible' %}checked{% endif %}
+                               required>
+
+                        <span class="donation-type-copy">
+                          <strong>Flexible</strong>
+                          <span>Available on different days.</span>
+                        </span>
+                      </label>
+
+                    </div>
+                  </fieldset>
                 </div>
+              </section>
 
-                <div class="form-group full-width">
-                  <label for="skills">Skills and Experience</label>
+              <!-- Step 2 -->
+              <section class="volunteer-step-panel"
+                       data-volunteer-step="1"
+                       aria-labelledby="volunteer-step-two"
+                       hidden>
 
-                  <textarea id="skills"
-                            name="skills"
-                            maxlength="500"
-                            required
-                            placeholder="Describe your skills and experience">{{ volunteer.skills if volunteer else "" }}</textarea>
+                <h4 class="donation-step-title" id="volunteer-step-two" tabindex="-1">
+                  Add your volunteer details
+                </h4>
+
+                <div class="form-grid">
+
+                  <div class="form-group full-width">
+                    <label for="skills">
+                      Skills and Experience
+                      <span class="required-indicator">*</span>
+                    </label>
+
+                    <textarea id="skills"
+                              name="skills"
+                              maxlength="500"
+                              required
+                              placeholder="Describe your skills and experience">{{ volunteer.skills if volunteer else "" }}</textarea>
+                  </div>
+
+                  <div class="form-group full-width">
+                    <label for="registration-date">
+                      Registration Date
+                      <span class="required-indicator">*</span>
+                    </label>
+
+                    <input type="date"
+                           id="registration-date"
+                           name="registration_date"
+                           value="{{ volunteer.registration_date if volunteer else '' }}"
+                           required>
+                  </div>
+
                 </div>
+              </section>
 
-              </div>
+              <!-- Step 3 -->
+              <section class="volunteer-step-panel"
+                       data-volunteer-step="2"
+                       aria-labelledby="volunteer-step-three"
+                       hidden>
 
-              <div class="form-actions">
-                <button class="btn btn-primary">
+                <h4 class="donation-step-title" id="volunteer-step-three" tabindex="-1">
+                  Review your registration
+                </h4>
+
+                <p class="donation-review-intro">
+                  Please check these details before finishing.
+                </p>
+
+                <dl class="donation-review-list">
+                  <div>
+                    <dt>Availability</dt>
+                    <dd id="review-volunteer-availability"></dd>
+                  </div>
+
+                  <div>
+                    <dt>Skills and Experience</dt>
+                    <dd id="review-volunteer-skills"></dd>
+                  </div>
+
+                  <div>
+                    <dt>Registration Date</dt>
+                    <dd id="review-volunteer-date"></dd>
+                  </div>
+                </dl>
+
+              </section>
+
+              <div class="form-actions donation-wizard-actions">
+
+                <button type="button"
+                        class="btn btn-secondary"
+                        id="volunteer-previous"
+                        hidden>
+                  Back
+                </button>
+
+                <button type="button"
+                        class="btn btn-primary"
+                        id="volunteer-next">
+                  Continue
+                </button>
+
+                <button type="submit"
+                        class="btn btn-primary"
+                        id="volunteer-finish"
+                        hidden>
                   {{ "Update Registration" if editing else "Register as Volunteer" }}
                 </button>
 
-                <button type="reset" class="btn btn-secondary">
-                  Clear
-                </button>
               </div>
             </form>
-          </div>
+          </section>
+
           {% endif %}
 
           <!-- Registration Records -->
+          {% if volunteer and volunteer.status == "Registered" %}
+
           <div class="card">
             <h3 class="card-title">My Registration Details</h3>
 
@@ -155,7 +338,6 @@
                 </thead>
 
                 <tbody>
-                  {% if volunteer %}
                   <tr>
                     <td>{{ volunteer.skills }}</td>
                     <td>{{ volunteer.availability }}</td>
@@ -163,17 +345,15 @@
                     <td>{{ volunteer.status }}</td>
 
                     <td>
-                      {% if volunteer.status == 'Registered' %}
-
                       <a class="btn btn-sm btn-edit"
-                         href="{{ url_for('volunteer_registration_page', edit=1) }}">
+                         href="{{ url_for('volunteer_registration_page', tab='volunteer', edit=1) }}">
                         Edit
                       </a>
 
-                      <form style="display:inline"
+                      <form class="delete-record-form"
                             method="post"
                             action="{{ url_for('volunteer_registration_page') }}"
-                            onsubmit="return confirm('Are you sure?')">
+                            onsubmit="return confirm('Withdraw your volunteer registration?')">
 
                         <input type="hidden" name="csrf" value="{{ csrf }}">
                         <input type="hidden" name="action" value="withdraw">
@@ -182,29 +362,175 @@
                           Withdraw
                         </button>
                       </form>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
 
+            <div class="form-actions">
+              <a class="btn btn-primary"
+                 href="{{ url_for('volunteer_registration_page', tab='assignments') }}">
+                Browse Available Campaigns
+              </a>
+            </div>
+          </div>
+
+          {% endif %}
+
+          {% else %}
+
+          <!-- Available Campaigns -->
+          <div class="card">
+            <h3 class="card-title">Available Campaigns</h3>
+
+            {% if volunteer and volunteer.status == 'Registered' %}
+
+              <input class="search-input"
+                     placeholder="Search available campaigns"
+                     oninput="filterRows(this, 'availableCampaign')">
+
+              {% for c in available_campaigns %}
+
+                <div class="card availableCampaign">
+
+                  <h3>{{ c.campaign_name }}</h3>
+
+                  <p>{{ c.description }}</p>
+
+                  <p>
+                    <strong>Start Date:</strong>
+                    {{ c.start_date }}
+                  </p>
+
+                  <p>
+                    <strong>End Date:</strong>
+                    {{ c.end_date }}
+                  </p>
+
+                  <p>
+                    <strong>Status:</strong>
+                    {{ c.status }}
+                  </p>
+
+                  <form method="post"
+                        action="{{ url_for('volunteer_registration_page') }}"
+                        onsubmit="return confirm('Apply to join this campaign?')">
+
+                    <input type="hidden" name="csrf" value="{{ csrf }}">
+                    <input type="hidden" name="action" value="apply_campaign">
+                    <input type="hidden" name="campaign_id" value="{{ c.campaign_id }}">
+
+                    <button class="btn btn-primary">
+                      Apply to Join
+                    </button>
+                  </form>
+
+                </div>
+
+              {% else %}
+
+                <p>No available campaigns at the moment.</p>
+
+              {% endfor %}
+
+            {% else %}
+
+              <p>Please register as a volunteer before applying for a campaign.</p>
+
+              <a class="btn btn-primary"
+                 href="{{ url_for('volunteer_registration_page', tab='volunteer') }}">
+                Register Now
+              </a>
+
+            {% endif %}
+          </div>
+
+          <!-- Campaign Applications -->
+          <div class="card">
+            <h3 class="card-title">My Campaign Applications</h3>
+
+            <input class="search-input"
+                   placeholder="Search applications"
+                   oninput="filterRows(this, 'applicationRows')">
+
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Campaign</th>
+                    <th>Applied Date</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+
+                <tbody>
+
+                  {% for a in applications %}
+
+                  <tr class="applicationRows">
+
+                    <td>{{ a.campaign_name }}</td>
+                    <td>{{ a.applied_date }}</td>
+
+                    <td>
+                      <span class="badge
+                        {% if a.status == 'Approved' %}badge-green
+                        {% elif a.status == 'Pending' %}badge-yellow
+                        {% else %}badge-red{% endif %}">
+                        {{ a.status }}
+                      </span>
+                    </td>
+
+                    <td>
+                      {% if a.status == 'Pending' %}
+
+                        <form method="post"
+                              action="{{ url_for('volunteer_registration_page') }}"
+                              onsubmit="return confirm('Withdraw this application?')">
+
+                          <input type="hidden" name="csrf" value="{{ csrf }}">
+                          <input type="hidden" name="action" value="withdraw_application">
+                          <input type="hidden" name="application_id" value="{{ a.application_id }}">
+
+                          <button class="btn btn-sm btn-delete">
+                            Withdraw
+                          </button>
+
+                        </form>
+
+                      {% else %}
+                        &mdash;
                       {% endif %}
                     </td>
+
                   </tr>
 
                   {% else %}
+
                   <tr>
-                    <td colspan="5">No registration found.</td>
+                    <td colspan="4">No applications yet.</td>
                   </tr>
-                  {% endif %}
+
+                  {% endfor %}
+
                 </tbody>
               </table>
             </div>
           </div>
 
-        {% else %}
-
-          <!-- My Assignments -->
+          <!-- Assigned Campaigns -->
           <div class="card">
             <h3 class="card-title">My Assigned Campaigns</h3>
 
+            <input class="search-input"
+                   placeholder="Search assigned campaigns"
+                   oninput="filterRows(this, 'assignmentRows')">
+
             <div class="table-wrap">
               <table>
+
                 <thead>
                   <tr>
                     <th>Campaign</th>
@@ -215,32 +541,50 @@
                 </thead>
 
                 <tbody>
+
                   {% for a in assignments %}
-                  <tr>
+
+                  <tr class="assignmentRows">
+
                     <td>
                       {{ a.campaign_name }}
 
-                      <details>
-                        <summary>View details</summary>
-                        {{ a.description }}
-                      </details>
+                      {% if a.description %}
+                        <details>
+                          <summary>View details</summary>
+                          {{ a.description }}
+                        </details>
+                      {% endif %}
                     </td>
 
                     <td>{{ a.role }}</td>
                     <td>{{ a.assignment_date }}</td>
-                    <td>{{ a.status }}</td>
+
+                    <td>
+                      <span class="badge
+                        {% if a.status == 'Completed' %}badge-green
+                        {% elif a.status == 'Assigned' %}badge-yellow
+                        {% else %}badge-red{% endif %}">
+                        {{ a.status }}
+                      </span>
+                    </td>
+
                   </tr>
 
                   {% else %}
+
                   <tr>
                     <td colspan="4">No assignments found.</td>
                   </tr>
+
                   {% endfor %}
+
                 </tbody>
               </table>
             </div>
           </div>
 
+          {% endif %}
         {% endif %}
 
       </div>
@@ -248,12 +592,148 @@
   </div>
 
   <script>
-    function filterRows(input, cls) {
-      document.querySelectorAll("." + cls).forEach(row =>
-        row.hidden = !row.textContent.toLowerCase()
-          .includes(input.value.toLowerCase())
+    (() => {
+      const form = document.getElementById("volunteer-wizard-form");
+      if (!form) return;
+
+      const steps = Array.from(
+        form.querySelectorAll("[data-volunteer-step]")
       );
+
+      const indicators = Array.from(
+        document.querySelectorAll("[data-volunteer-step-indicator]")
+      );
+
+      const previousButton = document.getElementById("volunteer-previous");
+      const nextButton = document.getElementById("volunteer-next");
+      const finishButton = document.getElementById("volunteer-finish");
+      const caption = document.getElementById("volunteer-step-caption");
+      const dateInput = document.getElementById("registration-date");
+      const skillsInput = document.getElementById("skills");
+
+      let currentStep = 0;
+
+      const todayAsLocalDate = () => {
+        const today = new Date();
+        const year = today.getFullYear();
+        const month = String(today.getMonth() + 1).padStart(2, "0");
+        const day = String(today.getDate()).padStart(2, "0");
+
+        return `${year}-${month}-${day}`;
+      };
+
+      if (!dateInput.value) {
+        dateInput.value = todayAsLocalDate();
+      }
+
+      dateInput.max = todayAsLocalDate();
+
+      const selectedAvailability = () =>
+        form.querySelector('input[name="availability"]:checked')?.value || "";
+
+      const updateReview = () => {
+        document.getElementById("review-volunteer-availability").textContent =
+          selectedAvailability();
+
+        document.getElementById("review-volunteer-skills").textContent =
+          skillsInput.value.trim();
+
+        document.getElementById("review-volunteer-date").textContent =
+          dateInput.value;
+      };
+
+      const showStep = (stepIndex) => {
+        currentStep = stepIndex;
+
+        steps.forEach((step, index) => {
+          step.hidden = index !== currentStep;
+        });
+
+        indicators.forEach((indicator, index) => {
+          indicator.classList.toggle("is-current", index === currentStep);
+          indicator.classList.toggle("is-complete", index < currentStep);
+
+          if (index === currentStep) {
+            indicator.setAttribute("aria-current", "step");
+          } else {
+            indicator.removeAttribute("aria-current");
+          }
+        });
+
+        caption.textContent = `Step ${currentStep + 1} of ${steps.length}`;
+
+        previousButton.hidden = currentStep === 0;
+        nextButton.hidden = currentStep === steps.length - 1;
+        finishButton.hidden = currentStep !== steps.length - 1;
+
+        if (currentStep === steps.length - 1) {
+          updateReview();
+        }
+
+        steps[currentStep].querySelector(".donation-step-title").focus();
+      };
+
+      const validateCurrentStep = () => {
+        skillsInput.setCustomValidity(
+          skillsInput.value.trim() ? "" : "Please enter your skills."
+        );
+
+        const invalidField = steps[currentStep].querySelector(":invalid");
+
+        if (invalidField) {
+          invalidField.reportValidity();
+          return false;
+        }
+
+        return true;
+      };
+
+      nextButton.addEventListener("click", () => {
+        if (validateCurrentStep()) {
+          showStep(currentStep + 1);
+        }
+      });
+
+      previousButton.addEventListener("click", () => {
+        showStep(currentStep - 1);
+      });
+
+      skillsInput.addEventListener("input", () => {
+        skillsInput.setCustomValidity("");
+      });
+
+      form.addEventListener("submit", (event) => {
+        skillsInput.setCustomValidity(
+          skillsInput.value.trim() ? "" : "Please enter your skills."
+        );
+
+        const invalidField = form.querySelector(":invalid");
+
+        if (invalidField) {
+          event.preventDefault();
+
+          const invalidStep = steps.findIndex(
+            step => step.contains(invalidField)
+          );
+
+          if (invalidStep >= 0) {
+            showStep(invalidStep);
+          }
+
+          invalidField.reportValidity();
+        }
+      });
+
+      showStep(0);
+    })();
+
+    function filterRows(input, cls) {
+      document.querySelectorAll("." + cls).forEach(row => {
+        row.hidden = !row.textContent.toLowerCase()
+          .includes(input.value.toLowerCase());
+      });
     }
   </script>
+
 </body>
 </html>

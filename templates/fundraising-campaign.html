@@ -4,13 +4,25 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Charity Management System</title>
+
   <script>document.documentElement.classList.add("has-sidebar-menu");</script>
   <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
   <script src="{{ url_for('static', filename='sidebar.js') }}" defer></script>
+
   <style>
-    .tab-btn { border: none; }
-    .tab-btn.selected { background: #0f172a; color: white; }
-    progress { width: 100px; accent-color: #22c55e; }
+    .tab-btn {
+      border: none;
+    }
+
+    .tab-btn.selected {
+      background: #0f172a;
+      color: white;
+    }
+
+    progress {
+      width: 100px;
+      accent-color: #22c55e;
+    }
   </style>
 </head>
 
@@ -25,15 +37,18 @@
 
       <div class="nav-group-label">Admin Modules</div>
 
-      <a href="{{ url_for('fundraising_campaign_page') }}" class="nav-item active">
+      <a href="{{ url_for('fundraising_campaign_page') }}"
+         class="nav-item active">
         Fundraising Campaign Management
       </a>
 
-      <a href="{{ url_for('donor_beneficiary_management_page') }}" class="nav-item">
+      <a href="{{ url_for('donor_beneficiary_management_page') }}"
+         class="nav-item">
         Donor, Donation &amp; Beneficiary
       </a>
 
-      <a href="{{ url_for('assistance_distribution_page') }}" class="nav-item">
+      <a href="{{ url_for('assistance_distribution_page') }}"
+         class="nav-item">
         Assistance Distribution Management
       </a>
     </aside>
@@ -49,7 +64,9 @@
         </div>
 
         {% for category, message in get_flashed_messages(with_categories=true) %}
-          <div class="card" role="alert">{{ message }}</div>
+          <div class="card" role="alert">
+            {{ message }}
+          </div>
         {% endfor %}
 
         <!-- Summary Cards -->
@@ -81,6 +98,13 @@
             </div>
           </div>
 
+          <div class="stat-card">
+            <div class="stat-label">Pending Applications</div>
+            <div class="stat-value">
+              {{ applications|selectattr("status","equalto","Pending")|list|length }}
+            </div>
+          </div>
+
         </div>
 
         <!-- Navigation Tabs -->
@@ -102,11 +126,14 @@
 
           <!-- Campaign Form -->
           <div class="card">
+
             <h3 class="card-title">
               {{ "Edit Campaign" if edit_campaign else "New Campaign" }}
             </h3>
 
-            <form method="post" action="{{ url_for('fundraising_campaign_page') }}">
+            <form method="post"
+                  action="{{ url_for('fundraising_campaign_page') }}"
+                  id="campaign-form">
 
               <input type="hidden" name="csrf" value="{{ csrf }}">
 
@@ -123,7 +150,10 @@
                 <div class="form-group">
                   <label for="name">Campaign Name</label>
 
-                  <input id="name" name="name" maxlength="100"
+                  <input id="name"
+                         name="name"
+                         maxlength="100"
+                         placeholder="Enter campaign name"
                          value="{{ edit_campaign.campaign_name if edit_campaign else '' }}"
                          required>
                 </div>
@@ -131,8 +161,13 @@
                 <div class="form-group">
                   <label for="target">Target Amount (RM)</label>
 
-                  <input id="target" name="target" type="number"
-                         min="0.01" max="9999999999.99" step="0.01"
+                  <input id="target"
+                         name="target"
+                         type="number"
+                         min="0.01"
+                         max="9999999999.99"
+                         step="0.01"
+                         placeholder="Enter target amount"
                          value="{{ edit_campaign.target_amount if edit_campaign else '' }}"
                          required>
                 </div>
@@ -140,7 +175,9 @@
                 <div class="form-group">
                   <label for="startDate">Start Date</label>
 
-                  <input id="startDate" name="startDate" type="date"
+                  <input id="startDate"
+                         name="startDate"
+                         type="date"
                          value="{{ edit_campaign.start_date if edit_campaign else '' }}"
                          required>
                 </div>
@@ -148,7 +185,9 @@
                 <div class="form-group">
                   <label for="endDate">End Date</label>
 
-                  <input id="endDate" name="endDate" type="date"
+                  <input id="endDate"
+                         name="endDate"
+                         type="date"
                          value="{{ edit_campaign.end_date if edit_campaign else '' }}"
                          required>
                 </div>
@@ -157,41 +196,42 @@
                   <label for="status">Status</label>
 
                   <select id="status" name="status" required>
-                    <option {% if edit_campaign.status == 'Upcoming' %}selected{% endif %}>
-                      Upcoming
-                    </option>
 
-                    <option {% if edit_campaign.status == 'Active' %}selected{% endif %}>
-                      Active
-                    </option>
+                    {% for s in ['Upcoming', 'Active', 'Completed', 'Cancelled'] %}
 
-                    <option {% if edit_campaign.status == 'Completed' %}selected{% endif %}>
-                      Completed
-                    </option>
+                      <option value="{{ s }}"
+                              {% if edit_campaign and edit_campaign.status == s %}selected{% endif %}>
+                        {{ s }}
+                      </option>
 
-                    <option {% if edit_campaign.status == 'Cancelled' %}selected{% endif %}>
-                      Cancelled
-                    </option>
+                    {% endfor %}
+
                   </select>
                 </div>
 
                 <div class="form-group full-width">
                   <label for="description">Description</label>
 
-                  <textarea id="description" name="description"
+                  <textarea id="description"
+                            name="description"
                             maxlength="500"
+                            placeholder="Describe the purpose of this campaign"
                             required>{{ edit_campaign.description if edit_campaign else "" }}</textarea>
                 </div>
 
               </div>
 
               <div class="form-actions">
-                <button class="btn btn-primary">Save Campaign</button>
+
+                <button class="btn btn-primary">
+                  Save Campaign
+                </button>
 
                 <a class="btn btn-secondary"
                    href="{{ url_for('fundraising_campaign_page', tab='campaign') }}">
                   Clear
                 </a>
+
               </div>
 
             </form>
@@ -199,6 +239,7 @@
 
           <!-- Campaign Records -->
           <div class="card">
+
             <h3 class="card-title">Campaign Records</h3>
 
             <input class="search-input"
@@ -222,9 +263,11 @@
                 </thead>
 
                 <tbody>
+
                   {% for c in campaigns %}
 
                   <tr class="campaignRows">
+
                     <td>
                       {{ c.campaign_name }}
 
@@ -235,6 +278,7 @@
                     </td>
 
                     <td>{{ '%.2f'|format(c.target_amount) }}</td>
+
                     <td>{{ '%.2f'|format(c.raised) }}</td>
 
                     <td>
@@ -244,9 +288,18 @@
 
                     <td>{{ c.start_date }}</td>
                     <td>{{ c.end_date }}</td>
-                    <td>{{ c.status }}</td>
 
                     <td>
+                      <span class="badge
+                        {% if c.status == 'Active' or c.status == 'Completed' %}badge-green
+                        {% elif c.status == 'Upcoming' %}badge-yellow
+                        {% else %}badge-red{% endif %}">
+                        {{ c.status }}
+                      </span>
+                    </td>
+
+                    <td>
+
                       <a class="btn btn-sm btn-edit"
                          href="{{ url_for('fundraising_campaign_page', tab='campaign', edit_campaign=c.campaign_id) }}">
                         Edit
@@ -255,7 +308,7 @@
                       <form style="display:inline"
                             method="post"
                             action="{{ url_for('fundraising_campaign_page') }}"
-                            onsubmit="return confirm('Are you sure?')">
+                            onsubmit="return confirm('Delete this campaign?')">
 
                         <input type="hidden" name="csrf" value="{{ csrf }}">
                         <input type="hidden" name="action" value="campaign_delete">
@@ -267,30 +320,252 @@
                         </button>
 
                       </form>
+
                     </td>
                   </tr>
 
                   {% else %}
+
                   <tr>
                     <td colspan="8">No campaigns found.</td>
                   </tr>
-                  {% endfor %}
-                </tbody>
 
+                  {% endfor %}
+
+                </tbody>
               </table>
             </div>
           </div>
 
         {% else %}
 
-          <!-- Volunteer Assignment Form -->
+          <!-- Volunteer Application Summary -->
+          <div class="stats-grid">
+
+            <div class="stat-card">
+              <div class="stat-label">Total Applications</div>
+              <div class="stat-value">
+                {{ applications|length }}
+              </div>
+            </div>
+
+            <div class="stat-card">
+              <div class="stat-label">Approved Applications</div>
+              <div class="stat-value">
+                {{ applications|selectattr("status","equalto","Approved")|list|length }}
+              </div>
+            </div>
+
+            <div class="stat-card">
+              <div class="stat-label">Active Assignments</div>
+              <div class="stat-value">
+                {{ assignments|selectattr("status","equalto","Assigned")|list|length }}
+              </div>
+            </div>
+
+            <div class="stat-card">
+              <div class="stat-label">Completed Assignments</div>
+              <div class="stat-value">
+                {{ assignments|selectattr("status","equalto","Completed")|list|length }}
+              </div>
+            </div>
+
+          </div>
+
+          <!-- Volunteer Campaign Applications -->
+          <div class="card">
+
+            <h3 class="card-title">
+              Volunteer Campaign Applications
+            </h3>
+
+            <p>Review applications submitted by registered volunteers.</p>
+
+            <input class="search-input"
+                   placeholder="Search volunteer applications"
+                   oninput="filterRows(this, 'applicationRows')">
+
+            <div class="table-wrap">
+              <table>
+
+                <thead>
+                  <tr>
+                    <th>Volunteer</th>
+                    <th>Campaign</th>
+                    <th>Skills</th>
+                    <th>Availability</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+
+                <tbody>
+
+                  {% for a in applications %}
+
+                  <tr class="applicationRows">
+
+                    <td>{{ a.full_name }}</td>
+                    <td>{{ a.campaign_name }}</td>
+                    <td>{{ a.skills }}</td>
+                    <td>{{ a.availability }}</td>
+
+                    <td>
+                      <span class="badge
+                        {% if a.status == 'Approved' %}badge-green
+                        {% elif a.status == 'Pending' %}badge-yellow
+                        {% else %}badge-red{% endif %}">
+                        {{ a.status }}
+                      </span>
+                    </td>
+
+                    <td>
+
+                      {% if a.status == 'Pending' %}
+
+                        <!-- Approve Application -->
+                        <form method="post"
+                              action="{{ url_for('fundraising_campaign_page') }}"
+                              onsubmit="return confirm('Approve this volunteer application?')">
+
+                          <input type="hidden" name="csrf" value="{{ csrf }}">
+                          <input type="hidden" name="tab" value="assignment">
+                          <input type="hidden" name="id" value="{{ a.application_id }}">
+                          <input type="hidden" name="action" value="application_approve">
+
+                          <div class="form-group">
+
+                            <label for="role-{{ a.application_id }}">
+                              Assigned Role
+                            </label>
+
+                            <input id="role-{{ a.application_id }}"
+                                   name="role"
+                                   maxlength="100"
+                                   placeholder="Enter assigned role"
+                                   required>
+
+                          </div>
+
+                          <div class="form-group">
+
+                            <label for="date-{{ a.application_id }}">
+                              Assignment Date
+                            </label>
+
+                            <input id="date-{{ a.application_id }}"
+                                   type="date"
+                                   name="date"
+                                   required>
+
+                          </div>
+
+                          <button class="btn btn-primary btn-sm">
+                            Approve &amp; Assign
+                          </button>
+
+                        </form>
+
+                        <!-- Reject Application -->
+                        <form method="post"
+                              action="{{ url_for('fundraising_campaign_page') }}"
+                              onsubmit="return confirm('Reject this application?')">
+
+                          <input type="hidden" name="csrf" value="{{ csrf }}">
+                          <input type="hidden" name="tab" value="assignment">
+                          <input type="hidden" name="id" value="{{ a.application_id }}">
+                          <input type="hidden" name="action" value="application_reject">
+
+                          <button class="btn btn-delete btn-sm">
+                            Reject
+                          </button>
+
+                        </form>
+
+                      {% else %}
+
+                        &mdash;
+
+                      {% endif %}
+
+                    </td>
+                  </tr>
+
+                  {% else %}
+
+                  <tr>
+                    <td colspan="6">No applications yet.</td>
+                  </tr>
+
+                  {% endfor %}
+
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Registered Volunteers -->
+          <div class="card">
+
+            <h3 class="card-title">Registered Volunteer Records</h3>
+
+            <input class="search-input"
+                   placeholder="Search volunteers"
+                   oninput="filterRows(this, 'volunteerRows')">
+
+            <div class="table-wrap">
+              <table>
+
+                <thead>
+                  <tr>
+                    <th>Volunteer Name</th>
+                    <th>Skills</th>
+                    <th>Availability</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+
+                <tbody>
+
+                  {% for v in volunteers %}
+
+                  <tr class="volunteerRows">
+                    <td>{{ v.full_name }}</td>
+                    <td>{{ v.skills }}</td>
+                    <td>{{ v.availability }}</td>
+
+                    <td>
+                      <span class="badge
+                        {% if v.status == 'Registered' %}badge-green
+                        {% else %}badge-red{% endif %}">
+                        {{ v.status }}
+                      </span>
+                    </td>
+                  </tr>
+
+                  {% else %}
+
+                  <tr>
+                    <td colspan="4">No volunteers found.</td>
+                  </tr>
+
+                  {% endfor %}
+
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Manual Volunteer Assignment Form -->
           <div class="card">
 
             <h3 class="card-title">
               {{ "Edit Assignment" if edit_assignment else "Assign Volunteer to Campaign" }}
             </h3>
 
-            <form method="post" action="{{ url_for('fundraising_campaign_page') }}">
+            <form method="post"
+                  action="{{ url_for('fundraising_campaign_page') }}"
+                  id="assignment-form">
 
               <input type="hidden" name="csrf" value="{{ csrf }}">
 
@@ -305,83 +580,99 @@
               <div class="form-grid">
 
                 <div class="form-group">
+
                   <label for="volunteerId">Volunteer</label>
 
                   <select id="volunteerId" name="volunteerId" required>
+
                     <option value="">Select volunteer</option>
 
                     {% for v in volunteers %}
+
                       {% if v.status == 'Registered' or (edit_assignment and edit_assignment.volunteer_id == v.user_id) %}
 
-                      <option value="{{ v.user_id }}"
-                        {% if edit_assignment and edit_assignment.volunteer_id == v.user_id %}
-                          selected
-                        {% endif %}>
+                        <option value="{{ v.user_id }}"
+                                data-availability="{{ v.availability }}"
+                                {% if edit_assignment and edit_assignment.volunteer_id == v.user_id %}selected{% endif %}>
 
-                        {{ v.full_name }} ({{ v.availability }}) — {{ v.skills }}
+                          {{ v.full_name }} ({{ v.availability }}) — {{ v.skills }}
 
-                      </option>
+                        </option>
 
                       {% endif %}
+
                     {% endfor %}
+
                   </select>
                 </div>
 
                 <div class="form-group">
+
                   <label for="campaignId">Campaign</label>
 
                   <select id="campaignId" name="campaignId" required>
+
                     <option value="">Select campaign</option>
 
                     {% for c in campaigns %}
+
                       {% if c.status in ('Active','Upcoming') or (edit_assignment and edit_assignment.campaign_id == c.campaign_id) %}
 
-                      <option value="{{ c.campaign_id }}"
-                        {% if edit_assignment and edit_assignment.campaign_id == c.campaign_id %}
-                          selected
-                        {% endif %}>
+                        <option value="{{ c.campaign_id }}"
+                                data-start="{{ c.start_date }}"
+                                data-end="{{ c.end_date }}"
+                                {% if edit_assignment and edit_assignment.campaign_id == c.campaign_id %}selected{% endif %}>
 
-                        {{ c.campaign_name }}
+                          {{ c.campaign_name }}
 
-                      </option>
+                        </option>
 
                       {% endif %}
+
                     {% endfor %}
+
                   </select>
                 </div>
 
                 <div class="form-group">
+
                   <label for="role">Assigned Role</label>
 
-                  <input id="role" name="role" maxlength="100"
+                  <input id="role"
+                         name="role"
+                         maxlength="100"
+                         placeholder="Example: Food Packing Assistant"
                          value="{{ edit_assignment.role if edit_assignment else '' }}"
                          required>
+
                 </div>
 
                 <div class="form-group">
+
                   <label for="date">Assignment Date</label>
 
-                  <input id="date" name="date" type="date"
+                  <input id="date"
+                         name="date"
+                         type="date"
                          value="{{ edit_assignment.assignment_date if edit_assignment else '' }}"
                          required>
+
                 </div>
 
                 <div class="form-group">
+
                   <label for="status">Status</label>
 
                   <select id="status" name="status" required>
 
-                    <option {% if edit_assignment.status == 'Assigned' %}selected{% endif %}>
-                      Assigned
-                    </option>
+                    {% for s in ['Assigned', 'Completed', 'Cancelled'] %}
 
-                    <option {% if edit_assignment.status == 'Completed' %}selected{% endif %}>
-                      Completed
-                    </option>
+                      <option value="{{ s }}"
+                              {% if edit_assignment and edit_assignment.status == s %}selected{% endif %}>
+                        {{ s }}
+                      </option>
 
-                    <option {% if edit_assignment.status == 'Cancelled' %}selected{% endif %}>
-                      Cancelled
-                    </option>
+                    {% endfor %}
 
                   </select>
                 </div>
@@ -390,7 +681,9 @@
 
               <div class="form-actions">
 
-                <button class="btn btn-primary">Save Assignment</button>
+                <button class="btn btn-primary">
+                  Save Assignment
+                </button>
 
                 <a class="btn btn-secondary"
                    href="{{ url_for('fundraising_campaign_page', tab='assignment') }}">
@@ -398,12 +691,18 @@
                 </a>
 
               </div>
+
             </form>
           </div>
 
           <!-- Assignment Records -->
           <div class="card">
+
             <h3 class="card-title">Assignment Records</h3>
+
+            <input class="search-input"
+                   placeholder="Search assignment records"
+                   oninput="filterRows(this, 'assignmentRows')">
 
             <div class="table-wrap">
               <table>
@@ -422,14 +721,25 @@
                 <tbody>
 
                   {% for a in assignments %}
-                  <tr>
+
+                  <tr class="assignmentRows">
+
                     <td>{{ a.full_name }}</td>
                     <td>{{ a.campaign_name }}</td>
                     <td>{{ a.role }}</td>
                     <td>{{ a.assignment_date }}</td>
-                    <td>{{ a.status }}</td>
 
                     <td>
+                      <span class="badge
+                        {% if a.status == 'Completed' %}badge-green
+                        {% elif a.status == 'Assigned' %}badge-yellow
+                        {% else %}badge-red{% endif %}">
+                        {{ a.status }}
+                      </span>
+                    </td>
+
+                    <td>
+
                       <a class="btn btn-sm btn-edit"
                          href="{{ url_for('fundraising_campaign_page', tab='assignment', edit_assignment=a.assignment_id) }}">
                         Edit
@@ -438,7 +748,7 @@
                       <form style="display:inline"
                             method="post"
                             action="{{ url_for('fundraising_campaign_page') }}"
-                            onsubmit="return confirm('Are you sure?')">
+                            onsubmit="return confirm('Delete this assignment?')">
 
                         <input type="hidden" name="csrf" value="{{ csrf }}">
                         <input type="hidden" name="action" value="assignment_delete">
@@ -450,13 +760,16 @@
                         </button>
 
                       </form>
+
                     </td>
                   </tr>
 
                   {% else %}
+
                   <tr>
                     <td colspan="6">No assignments found.</td>
                   </tr>
+
                   {% endfor %}
 
                 </tbody>
@@ -471,12 +784,106 @@
   </div>
 
   <script>
+
+    // Search records
     function filterRows(input, cls) {
-      document.querySelectorAll("." + cls).forEach(row =>
+      document.querySelectorAll("." + cls).forEach(row => {
         row.hidden = !row.textContent.toLowerCase()
-          .includes(input.value.toLowerCase())
-      );
+          .includes(input.value.toLowerCase());
+      });
     }
+
+    // Campaign date validation
+    const campaignForm = document.getElementById("campaign-form");
+
+    if (campaignForm) {
+      const startDate = document.getElementById("startDate");
+      const endDate = document.getElementById("endDate");
+
+      function updateEndDate() {
+        endDate.min = startDate.value;
+      }
+
+      startDate.addEventListener("change", updateEndDate);
+
+      updateEndDate();
+
+      campaignForm.addEventListener("submit", function(event) {
+
+        if (endDate.value < startDate.value) {
+          event.preventDefault();
+          alert("End date cannot be earlier than start date.");
+        }
+
+      });
+    }
+
+    // Volunteer assignment validation
+    const assignmentForm = document.getElementById("assignment-form");
+
+    if (assignmentForm) {
+
+      const campaignSelect = document.getElementById("campaignId");
+      const volunteerSelect = document.getElementById("volunteerId");
+      const assignmentDate = document.getElementById("date");
+
+      function updateAssignmentDate() {
+
+        const campaign = campaignSelect.selectedOptions[0];
+
+        assignmentDate.min = campaign?.dataset.start || "";
+        assignmentDate.max = campaign?.dataset.end || "";
+
+      }
+
+      campaignSelect.addEventListener("change", updateAssignmentDate);
+
+      updateAssignmentDate();
+
+      assignmentForm.addEventListener("submit", function(event) {
+
+        const campaign = campaignSelect.selectedOptions[0];
+        const volunteer = volunteerSelect.selectedOptions[0];
+
+        const selectedDate = assignmentDate.value;
+        const availability = volunteer.dataset.availability;
+
+        const day = new Date(selectedDate + "T00:00:00").getDay();
+
+        const isWeekend = day === 0 || day === 6;
+
+        if (
+          selectedDate < campaign.dataset.start ||
+          selectedDate > campaign.dataset.end
+        ) {
+          event.preventDefault();
+
+          alert("Assignment date must be within the campaign period.");
+
+          return;
+        }
+
+        if (availability === "Weekdays" && isWeekend) {
+
+          event.preventDefault();
+
+          alert("This volunteer is only available on weekdays.");
+
+          return;
+        }
+
+        if (availability === "Weekends" && !isWeekend) {
+
+          event.preventDefault();
+
+          alert("This volunteer is only available on weekends.");
+
+        }
+
+      });
+
+    }
+
   </script>
 </body>
 </html>
