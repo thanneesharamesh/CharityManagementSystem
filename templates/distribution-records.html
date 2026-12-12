@@ -27,6 +27,7 @@
     <main class="main-content">
       <div class="module-wrapper">
         {% include "_account_toolbar.html" %}
+        <a href="{{ url_for('assistance_distribution_page') }}" class="btn btn-secondary btn-sm">&larr; Back to Assistance Distribution</a>
         <div class="page-header">
           <h2>Distribution Records</h2>
           <p>Create, update, and delete distributions while tracking remaining item stock.</p>
@@ -108,22 +109,25 @@
                        required {% if records_load_error %}disabled{% endif %}>
               </div>
               <div class="form-group full-width">
-                <label for="distribution-reason">Reason for Assistance <span class="required-mark">*</span></label>
-                <textarea id="distribution-reason" name="reason" rows="2" maxlength="2000"
-                          placeholder="Explain why this assistance is being provided..." required
-                          {% if records_load_error %}disabled{% endif %}>{{ form_values.get('reason', '') }}</textarea>
+                <label for="distribution-notes">Location / Address</label>
+                <textarea id="distribution-notes" name="notes" rows="2" minlength="10" maxlength="2000"
+                          placeholder="House/Block No., Street Name, City, State/Province, Postal Code"
+                          aria-describedby="distribution-address-format"
+                          required
+                          {% if records_load_error %}disabled{% endif %}>{{ form_values.get('notes', '') }}</textarea>
+                <small id="distribution-address-format">Format: House/Block No., Street Name, City, State/Province, Postal Code</small>
               </div>
               <div class="form-group full-width">
-                <label for="distribution-notes">Distribution Details / Notes</label>
-                <textarea id="distribution-notes" name="notes" rows="2" maxlength="2000"
-                          placeholder="Optional remarks or delivery location..."
-                          {% if records_load_error %}disabled{% endif %}>{{ form_values.get('notes', '') }}</textarea>
+                <label for="distribution-reason">Reason for Assistance <span class="required-mark">*</span></label>
+                <textarea id="distribution-reason" name="reason" rows="2" maxlength="2000"
+                          placeholder="Explain why this assistance is being provided..."
+                          required {% if records_load_error %}disabled{% endif %}>{{ form_values.get('reason', '') }}</textarea>
               </div>
             </div>
             <div class="form-actions">
               <button type="submit" id="distribution-submit-button" class="btn btn-primary"
                       {% if records_load_error %}disabled{% endif %}>
-                {{ "Create Record &amp; Approve Request" if form_values.get('aid_request_id') else "Create Record" }}
+                {{ "Save Requests" if form_values.get('aid_request_id') else "Create Record" }}
               </button>
               <button type="reset" class="btn btn-secondary">Clear Form</button>
               {% if form_values.get('aid_request_id') %}
@@ -170,8 +174,8 @@
                   <th>Assistance Type</th>
                   <th>Quantity</th>
                   <th>Distribution Date</th>
+                  <th>Location</th>
                   <th>Reason</th>
-                  <th>Distribution Details / Notes</th>
                   <th>Actions</th>
                 </tr>
               </thead>
@@ -188,8 +192,8 @@
                       <td>{{ record.assistance_type }}</td>
                       <td>{{ record.quantity }}</td>
                       <td>{{ record.distribution_date.isoformat() }}</td>
-                      <td>{{ record.reason }}</td>
-                      <td>{{ record.notes or 'No notes' }}</td>
+                      <td>{{ record.notes or 'Not specified' }}</td>
+                      <td>{{ record.reason or 'Not provided' }}</td>
                       <td class="actions-cell">
                         <button type="button" class="btn btn-sm btn-edit"
                                 data-update-record="{{ record.record_id }}"
@@ -197,8 +201,8 @@
                                 data-assistance-type="{{ record.assistance_type }}"
                                 data-quantity="{{ record.quantity }}"
                                 data-date="{{ record.distribution_date.isoformat() }}"
-                                data-reason="{{ record.reason }}"
-                                data-notes="{{ record.notes or '' }}">Update</button>
+                                data-notes="{{ record.notes or '' }}"
+                                data-reason="{{ record.reason or '' }}">Update</button>
                         <form method="post" action="{{ url_for('delete_distribution_record') }}"
                               class="delete-record-form" data-delete-record="{{ record.record_id }}">
                           <input type="hidden" name="record_id" value="{{ record.record_id }}">
@@ -359,7 +363,7 @@
       distributionRecordId.value = "";
       distributionForm.action = createAction;
       distributionSubmitButton.textContent = isAidRequestFulfillment
-        ? "Create Record & Approve Request"
+        ? "Save Requests"
         : "Create Record";
       distributionFormTitle.textContent = isAidRequestFulfillment
         ? "Fulfill Aid Request"
@@ -376,8 +380,8 @@
         assistanceType.value = matchingOption ? matchingOption.value : "";
         document.getElementById("distribution-quantity").value = button.dataset.quantity;
         document.getElementById("distribution-date").value = button.dataset.date;
-        document.getElementById("distribution-reason").value = button.dataset.reason;
         document.getElementById("distribution-notes").value = button.dataset.notes;
+        document.getElementById("distribution-reason").value = button.dataset.reason;
         distributionForm.action = distributionForm.dataset.updateAction;
         distributionSubmitButton.textContent = "Update Record";
         distributionFormTitle.textContent = "Update Distribution Record";
