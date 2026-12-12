@@ -221,7 +221,7 @@
   <script>
     const isAdmin = {{ "true" if is_admin else "false" }};
     const requestRows = Array.from(document.querySelectorAll("[data-request-row]"));
-    const requestPageSize = 10;
+    const requestPageSize = 5;
     let requestCurrentPage = 1;
 
     const renderAidRequests = () => {
