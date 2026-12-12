@@ -1,92 +1,100 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Submit Aid Request | Charity Management</title>
-  <script>document.documentElement.classList.add("has-sidebar-menu");</script>
-  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
-  <script src="{{ url_for('static', filename='sidebar.js') }}" defer></script>
-</head>
-<body>
-  <div class="app-layout">
-    <aside class="sidebar">
-      <div class="brand">
-        <h1>Charity Management</h1>
-        <p>Centralised Non-Profit Portal</p>
-      </div>
-      <div class="nav-group-label">User Modules</div>
-      <a href="{{ url_for('request_aid_page') }}" class="nav-item active" aria-current="page">Request Aid</a>
-      <a href="{{ url_for('volunteer_registration_page') }}" class="nav-item">Volunteer Registration</a>
-      <a href="{{ url_for('donate_page') }}" class="nav-item">Donate</a>
-    </aside>
-
-    <main class="main-content">
-      <div class="module-wrapper">
-        {% include "_account_toolbar.html" %}
-        <a href="{{ url_for('request_aid_page') }}" class="btn btn-secondary btn-sm">&larr; Back to Request Aid</a>
-        <div class="page-header">
-          <h2>{{ "Update Aid Request" if editing_request else "Submit Aid Request" }}</h2>
-          <p>Provide the assistance you need and where it should be delivered.</p>
+  <!DOCTYPE html>
+  <html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Submit Aid Request | Charity Management</title>
+    <script>document.documentElement.classList.add("has-sidebar-menu");</script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+    <script src="{{ url_for('static', filename='sidebar.js') }}" defer></script>
+  </head>
+  <body>
+    <div class="app-layout">
+      <aside class="sidebar">
+        <div class="brand">
+          <h1>Charity Management</h1>
+          <p>Centralised Non-Profit Portal</p>
         </div>
+        <div class="nav-group-label">User Modules</div>
+        <a href="{{ url_for('request_aid_page') }}" class="nav-item active" aria-current="page">Request Aid</a>
+        <a href="{{ url_for('volunteer_registration_page') }}" class="nav-item">Volunteer Registration</a>
+        <a href="{{ url_for('donate_page') }}" class="nav-item">Donate</a>
+      </aside>
 
-        {% with messages = get_flashed_messages(with_categories=true) %}
-          {% if messages %}
-            {% for category, message in messages %}
-              <div class="login-messages{% if category == 'success' %} login-messages-success{% endif %}"
-                   role="{{ 'status' if category == 'success' else 'alert' }}">
-                <p>{{ message }}</p>
-              </div>
-            {% endfor %}
-          {% endif %}
-        {% endwith %}
-
-        <div class="card">
-          <div class="card-title">
-            {{ "Update Aid Request" if editing_request else "New Aid Request" }}
+      <main class="main-content">
+        <div class="module-wrapper">
+          {% include "_account_toolbar.html" %}
+          <a href="{{ url_for('request_aid_page') }}" class="btn btn-secondary btn-sm">&larr; Back to Request Aid</a>
+          <div class="page-header">
+            <h2>{{ "Update Aid Request" if editing_request else "Submit Aid Request" }}</h2>
+            <p>Provide the assistance you need and where it should be delivered.</p>
           </div>
-          <form method="post" action="{{ url_for('request_aid_page') }}">
-            {% if editing_request %}
-              <input type="hidden" name="request_id" value="{{ editing_request.request_id }}">
+
+          {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+              {% for category, message in messages %}
+                <div class="login-messages{% if category == 'success' %} login-messages-success{% endif %}"
+                    role="{{ 'status' if category == 'success' else 'alert' }}">
+                  <p>{{ message }}</p>
+                </div>
+              {% endfor %}
             {% endif %}
-            <div class="form-grid">
-              <div class="form-group">
-                <label for="request-type">Required Assistance Type</label>
-                <select id="request-type" name="request_type" required>
-                  <option value="">-- Select Assistance --</option>
-                  {% for type_id, type_name in assistance_types.items() %}
-                    <option value="{{ type_id }}"
-                      {% if editing_request and editing_request.assistance_type == type_name %}selected{% endif %}>
-                      {{ type_name }}
-                    </option>
-                  {% endfor %}
-                </select>
-              </div>
-              <div class="form-group">
-                <label for="request-quantity">Required Quantity</label>
-                <input type="number" id="request-quantity" name="quantity" min="1"
-                       max="2147483647" step="1"
-                       value="{{ editing_request.quantity if editing_request else '' }}" required>
-              </div>
-              <div class="form-group full-width">
-                <label for="request-details">Location</label>
-                <textarea id="request-details" name="request_details" rows="3" maxlength="2000"
-                          placeholder="Enter your home or delivery location..."
-                          required>{{ editing_request.details if editing_request else '' }}</textarea>
-              </div>
+          {% endwith %}
+
+          <div class="card">
+            <div class="card-title">
+              {{ "Update Aid Request" if editing_request else "New Aid Request" }}
             </div>
-            <div class="form-actions">
-              <button type="submit" class="btn btn-primary">
-                {{ "Save Changes" if editing_request else "Submit Request" }}
-              </button>
+            <form method="post" action="{{ url_for('request_aid_page') }}">
               {% if editing_request %}
-                <a href="{{ url_for('request_aid_history_page') }}" class="btn btn-secondary">Cancel</a>
+                <input type="hidden" name="request_id" value="{{ editing_request.request_id }}">
               {% endif %}
-            </div>
-          </form>
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="request-type">Required Assistance Type</label>
+                  <select id="request-type" name="request_type" required>
+                    <option value="">-- Select Assistance --</option>
+                    {% for type_id, type_name in assistance_types.items() %}
+                      <option value="{{ type_id }}"
+                        {% if editing_request and editing_request.assistance_type == type_name %}selected{% endif %}>
+                        {{ type_name }}
+                      </option>
+                    {% endfor %}
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="request-quantity">Required Quantity</label>
+                  <input type="number" id="request-quantity" name="quantity" min="1"
+                        max="2147483647" step="1"
+                        value="{{ editing_request.quantity if editing_request else '' }}" required>
+                </div>
+                <div class="form-group full-width">
+                  <label for="request-details">Location / Address</label>
+                  <textarea id="request-details" name="request_details" rows="3" minlength="10" maxlength="2000"
+                            placeholder="House/Block No., Street Name, City, State/Province, Postal Code"
+                            aria-describedby="address-format"
+                            required>{{ editing_request.details if editing_request else '' }}</textarea>
+                  <small id="address-format">Format: House/Block No., Street Name, City, State/Province, Postal Code</small>
+                </div>
+                <div class="form-group full-width">
+                  <label for="request-reason">Reason</label>
+                  <textarea id="request-reason" name="request_reason" rows="3" maxlength="2000"
+                            placeholder="Explain why you need this assistance..."
+                            required>{{ editing_request.reason if editing_request else '' }}</textarea>
+                </div>
+              </div>
+              <div class="form-actions">
+                <button type="submit" class="btn btn-primary">
+                  {{ "Save Changes" if editing_request else "Submit Request" }}
+                </button>
+                {% if editing_request %}
+                  <a href="{{ url_for('request_aid_history_page') }}" class="btn btn-secondary">Cancel</a>
+                {% endif %}
+              </div>
+            </form>
+          </div>
         </div>
-      </div>
-    </main>
-  </div>
-</body>
-</html>
+      </main>
+    </div>
+  </body>
+  </html>

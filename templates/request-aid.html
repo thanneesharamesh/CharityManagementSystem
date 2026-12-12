@@ -160,7 +160,8 @@
                       <td>
                         {{ aid_request.assistance_type }} ({{ aid_request.quantity }}
                         {{ 'unit' if aid_request.quantity == 1 else 'units' }})<br>
-                        <small>Location: {{ aid_request.details }}</small>
+                        <small>Location: {{ aid_request.details }}</small><br>
+                        <small>Reason: {{ aid_request.reason or 'Not provided' }}</small>
                       </td>
                       <td>{{ aid_request.submitted_date.isoformat() }}</td>
                       <td>

@@ -153,6 +153,7 @@ def init_db():
                     CHECK (assistance_type IN ('Food Pack', 'Medical Kit', 'Hygiene Kit', 'Cash Voucher')),
                 quantity INTEGER NOT NULL CHECK (quantity > 0),
                 details TEXT NOT NULL CHECK (length(trim(details)) > 0),
+                reason TEXT,
                 submitted_date DATE NOT NULL DEFAULT CURRENT_DATE,
                 status VARCHAR(20) NOT NULL DEFAULT 'Pending Review'
                     CHECK (status IN ('Pending Review', 'Approved', 'Rejected', 'Cancelled'))
@@ -162,6 +163,35 @@ def init_db():
             ALTER TABLE aid_requests
             ADD COLUMN IF NOT EXISTS quantity INTEGER NOT NULL DEFAULT 1
                 CHECK (quantity > 0)
+        """))
+        conn.execute(text("""
+            ALTER TABLE aid_requests
+            ADD COLUMN IF NOT EXISTS reason TEXT
+        """))
+        conn.execute(text("""
+            UPDATE aid_requests
+            SET reason = 'Not provided'
+            WHERE reason IS NULL OR length(trim(reason)) = 0
+        """))
+        conn.execute(text("""
+            ALTER TABLE aid_requests
+            ALTER COLUMN reason SET NOT NULL
+        """))
+        conn.execute(text("""
+            DO $$
+            BEGIN
+                IF NOT EXISTS (
+                    SELECT 1
+                    FROM pg_constraint
+                    WHERE conname = 'aid_requests_reason_not_blank'
+                      AND conrelid = 'aid_requests'::regclass
+                ) THEN
+                    ALTER TABLE aid_requests
+                    ADD CONSTRAINT aid_requests_reason_not_blank
+                    CHECK (length(trim(reason)) > 0);
+                END IF;
+            END
+            $$;
         """))
         conn.execute(text("""
             CREATE INDEX IF NOT EXISTS aid_requests_user_date_idx
@@ -289,19 +319,49 @@ def init_db():
                     CHECK (assistance_type IN ('Food Pack', 'Medical Kit', 'Hygiene Kit', 'Cash Voucher')),
                 quantity INTEGER NOT NULL CHECK (quantity > 0),
                 distribution_date DATE NOT NULL,
-                notes TEXT NOT NULL DEFAULT ''
+                notes TEXT NOT NULL DEFAULT '',
+                reason TEXT NOT NULL DEFAULT '' CHECK (length(trim(reason)) > 0)
             )
         """))
         conn.execute(text("""
             ALTER TABLE distribution_records
             ALTER COLUMN beneficiary DROP NOT NULL
         """))
+        conn.execute(text("""
+            ALTER TABLE distribution_records
+            ADD COLUMN IF NOT EXISTS reason TEXT
+        """))
+        conn.execute(text("""
+            UPDATE distribution_records
+            SET reason = 'Not provided'
+            WHERE reason IS NULL OR length(trim(reason)) = 0
+        """))
+        conn.execute(text("""
+            ALTER TABLE distribution_records
+            ALTER COLUMN reason SET NOT NULL
+        """))
+        conn.execute(text("""
+            DO $$
+            BEGIN
+                IF NOT EXISTS (
+                    SELECT 1
+                    FROM pg_constraint
+                    WHERE conname = 'distribution_records_reason_not_blank'
+                      AND conrelid = 'distribution_records'::regclass
+                ) THEN
+                    ALTER TABLE distribution_records
+                    ADD CONSTRAINT distribution_records_reason_not_blank
+                    CHECK (length(trim(reason)) > 0);
+                END IF;
+            END
+            $$;
+        """))
         conn.execute(
             text("""
                 INSERT INTO distribution_records
-                    (record_id, beneficiary, assistance_type, quantity, distribution_date, notes)
+                    (record_id, beneficiary, assistance_type, quantity, distribution_date, notes, reason)
                 VALUES
-                    (:record_id, :beneficiary, :assistance_type, :quantity, :distribution_date, :notes)
+                    (:record_id, :beneficiary, :assistance_type, :quantity, :distribution_date, :notes, :reason)
                 ON CONFLICT (record_id) DO NOTHING
             """),
             [
@@ -312,6 +372,7 @@ def init_db():
                     "quantity": 3,
                     "distribution_date": date(2026, 11, 18),
                     "notes": "",
+                    "reason": "Beneficiary requested food assistance.",
                 },
                 {
                     "record_id": "DIST-002",
@@ -320,6 +381,7 @@ def init_db():
                     "quantity": 1,
                     "distribution_date": date(2026, 11, 20),
                     "notes": "",
+                    "reason": "Beneficiary requested medical assistance.",
                 },
                 {
                     "record_id": "DIST-003",
@@ -328,6 +390,7 @@ def init_db():
                     "quantity": 2,
                     "distribution_date": date(2026, 11, 22),
                     "notes": "",
+                    "reason": "Beneficiary requested financial assistance.",
                 },
             ],
         )
@@ -1263,7 +1326,7 @@ def distribution_records_page():
         with engine.connect() as conn:
             aid_request = conn.execute(
                 text("""
-                    SELECT r.request_id, r.assistance_type, r.quantity, r.details,
+                    SELECT r.request_id, r.assistance_type, r.quantity, r.details, r.reason,
                            u.full_name AS requester_name
                     FROM aid_requests r
                     LEFT JOIN users u ON u.auth_user_id = r.auth_user_id
@@ -1296,6 +1359,7 @@ def distribution_records_page():
         "quantity": aid_request["quantity"],
         "distribution_date": date.today().isoformat(),
         "notes": aid_request["details"],
+        "reason": aid_request["reason"],
     }
     flash(
         f"Complete the distribution details to approve aid request REQ-{aid_request_id}.",
@@ -1450,7 +1514,7 @@ def render_distribution_records_page(form_values=None):
                 for record in conn.execute(
                     text("""
                         SELECT record_id, beneficiary, assistance_type, quantity,
-                               distribution_date, notes
+                               distribution_date, notes, reason
                         FROM distribution_records
                         ORDER BY distribution_date DESC, record_id
                     """)
@@ -1501,12 +1565,14 @@ def create_distribution_record():
     quantity_value = request.form.get("quantity", "").strip()
     distribution_date_value = request.form.get("distribution_date", "").strip()
     notes = request.form.get("notes", "").strip()
+    reason = request.form.get("reason", "").strip()
     form_values = {
         "beneficiary": beneficiary,
         "assistance_type": assistance_type,
         "quantity": quantity_value,
         "distribution_date": distribution_date_value,
         "notes": notes,
+        "reason": reason,
         "aid_request_id": aid_request_id_value,
     }
 
@@ -1534,8 +1600,10 @@ def create_distribution_record():
         error = "Quantity must be a whole number greater than zero."
     elif distribution_date is None:
         error = "Enter a valid distribution date."
-    elif len(notes) > 2000:
-        error = "Location must be 2,000 characters or fewer."
+    elif len(notes) < 10 or len(notes) > 2000:
+        error = "Enter a complete address of 10 to 2,000 characters."
+    elif not reason or len(reason) > 2000:
+        error = "Enter a reason of 1 to 2,000 characters."
     else:
         error = None
 
@@ -1611,9 +1679,9 @@ def create_distribution_record():
                     saved_record_id = conn.execute(
                         text("""
                             INSERT INTO distribution_records
-                                (record_id, beneficiary, assistance_type, quantity, distribution_date, notes)
+                                (record_id, beneficiary, assistance_type, quantity, distribution_date, notes, reason)
                             VALUES
-                                (:record_id, :beneficiary, :assistance_type, :quantity, :distribution_date, :notes)
+                                (:record_id, :beneficiary, :assistance_type, :quantity, :distribution_date, :notes, :reason)
                             RETURNING record_id
                         """),
                         {
@@ -1623,6 +1691,7 @@ def create_distribution_record():
                             "quantity": quantity,
                             "distribution_date": distribution_date,
                             "notes": notes,
+                            "reason": reason,
                         },
                     ).scalar_one()
                     conn.execute(
@@ -1763,6 +1832,7 @@ def update_distribution_record():
     quantity_value = request.form.get("quantity", "").strip()
     distribution_date_value = request.form.get("distribution_date", "").strip()
     notes = request.form.get("notes", "").strip()
+    reason = request.form.get("reason", "").strip()
 
     try:
         quantity = int(quantity_value)
@@ -1790,8 +1860,10 @@ def update_distribution_record():
         error = "Quantity must be a whole number greater than zero."
     elif distribution_date is None:
         error = "Enter a valid distribution date."
-    elif len(notes) > 2000:
-        error = "Location must be 2,000 characters or fewer."
+    elif len(notes) < 10 or len(notes) > 2000:
+        error = "Enter a complete address of 10 to 2,000 characters."
+    elif not reason or len(reason) > 2000:
+        error = "Enter a reason of 1 to 2,000 characters."
     else:
         error = None
 
@@ -1881,7 +1953,8 @@ def update_distribution_record():
                                     assistance_type = :assistance_type,
                                     quantity = :quantity,
                                     distribution_date = :distribution_date,
-                                    notes = :notes
+                                    notes = :notes,
+                                    reason = :reason
                                 WHERE record_id = :record_id
                                 RETURNING record_id
                             """),
@@ -1896,6 +1969,7 @@ def update_distribution_record():
                                 "quantity": quantity,
                                 "distribution_date": distribution_date,
                                 "notes": notes,
+                                "reason": reason,
                             },
                         ).scalar_one_or_none()
                         if updated_record_id is not None:
@@ -3289,6 +3363,7 @@ def request_aid_page():
         assistance_type = request.form.get("request_type", "").strip()
         quantity_value = request.form.get("quantity", "").strip()
         details = request.form.get("request_details", "").strip()
+        reason = request.form.get("request_reason", "").strip()
 
         if assistance_type not in ASSISTANCE_TYPES:
             flash("Choose a valid assistance type.", "error")
@@ -3300,8 +3375,15 @@ def request_aid_page():
         if quantity is None or quantity < 1 or quantity > 2147483647:
             flash("Enter a whole-number quantity greater than zero.", "error")
             return redirect(url_for("request_aid_submit_page"))
-        if not details or len(details) > 2000:
-            flash("Enter a location of 1 to 2,000 characters.", "error")
+        address_parts = [part.strip() for part in re.split(r"[,\n]+", details) if part.strip()]
+        if len(details) < 10 or len(details) > 2000 or len(address_parts) < 2:
+            flash(
+                "Enter the full address: House/Block No., Street Name, City, State/Province, Postal Code.",
+                "error",
+            )
+            return redirect(url_for("request_aid_submit_page"))
+        if not reason or len(reason) > 2000:
+            flash("Enter a reason of 1 to 2,000 characters.", "error")
             return redirect(url_for("request_aid_submit_page"))
 
         try:
@@ -3312,7 +3394,8 @@ def request_aid_page():
                             UPDATE aid_requests
                             SET assistance_type = :assistance_type,
                                 quantity = :quantity,
-                                details = :details
+                                details = :details,
+                                reason = :reason
                             WHERE request_id = :request_id
                               AND auth_user_id = :auth_user_id
                               AND status = 'Pending Review'
@@ -3324,14 +3407,15 @@ def request_aid_page():
                             "assistance_type": ASSISTANCE_TYPES[assistance_type],
                             "quantity": quantity,
                             "details": details,
+                            "reason": reason,
                         },
                     ).mappings().first()
                 else:
                     saved_request = conn.execute(
                         text("""
                             INSERT INTO aid_requests
-                                (auth_user_id, assistance_type, quantity, details)
-                            SELECT auth_user_id, :assistance_type, :quantity, :details
+                                (auth_user_id, assistance_type, quantity, details, reason)
+                            SELECT auth_user_id, :assistance_type, :quantity, :details, :reason
                             FROM users
                             WHERE auth_user_id = :auth_user_id AND status = 'Active'
                             RETURNING request_id
@@ -3341,6 +3425,7 @@ def request_aid_page():
                             "assistance_type": ASSISTANCE_TYPES[assistance_type],
                             "quantity": quantity,
                             "details": details,
+                            "reason": reason,
                         },
                     ).mappings().first()
         except SQLAlchemyError:
@@ -3417,7 +3502,7 @@ def request_aid_submit_page():
             with engine.connect() as conn:
                 editing_request = conn.execute(
                     text("""
-                        SELECT request_id, assistance_type, quantity, details, status
+                        SELECT request_id, assistance_type, quantity, details, reason, status
                         FROM aid_requests
                         WHERE request_id = :request_id
                           AND auth_user_id = :auth_user_id
@@ -3456,7 +3541,7 @@ def request_aid_history_page():
         with engine.connect() as conn:
             aid_requests = conn.execute(
                 text("""
-                    SELECT request_id, assistance_type, quantity, details,
+                    SELECT request_id, assistance_type, quantity, details, reason,
                            submitted_date, status
                     FROM aid_requests
                     WHERE auth_user_id = :auth_user_id

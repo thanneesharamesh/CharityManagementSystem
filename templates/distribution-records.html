@@ -109,10 +109,19 @@
                        required {% if records_load_error %}disabled{% endif %}>
               </div>
               <div class="form-group full-width">
-                <label for="distribution-notes">Location</label>
-                <textarea id="distribution-notes" name="notes" rows="2" maxlength="2000"
-                          placeholder="Enter the distribution location (optional)..."
+                <label for="distribution-notes">Location / Address</label>
+                <textarea id="distribution-notes" name="notes" rows="2" minlength="10" maxlength="2000"
+                          placeholder="House/Block No., Street Name, City, State/Province, Postal Code"
+                          aria-describedby="distribution-address-format"
+                          required
                           {% if records_load_error %}disabled{% endif %}>{{ form_values.get('notes', '') }}</textarea>
+                <small id="distribution-address-format">Format: House/Block No., Street Name, City, State/Province, Postal Code</small>
+              </div>
+              <div class="form-group full-width">
+                <label for="distribution-reason">Reason</label>
+                <textarea id="distribution-reason" name="reason" rows="2" maxlength="2000"
+                          placeholder="Explain the reason for this distribution..."
+                          required {% if records_load_error %}disabled{% endif %}>{{ form_values.get('reason', '') }}</textarea>
               </div>
             </div>
             <div class="form-actions">
@@ -166,13 +175,14 @@
                   <th>Quantity</th>
                   <th>Distribution Date</th>
                   <th>Location</th>
+                  <th>Reason</th>
                   <th>Actions</th>
                 </tr>
               </thead>
               <tbody id="distribution-record-rows">
                 {% if records_load_error %}
                   <tr id="distribution-empty-state">
-                    <td colspan="7">Records are unavailable right now. Please try again later.</td>
+                    <td colspan="8">Records are unavailable right now. Please try again later.</td>
                   </tr>
                 {% elif distribution_records %}
                   {% for record in distribution_records %}
@@ -183,6 +193,7 @@
                       <td>{{ record.quantity }}</td>
                       <td>{{ record.distribution_date.isoformat() }}</td>
                       <td>{{ record.notes or 'Not specified' }}</td>
+                      <td>{{ record.reason or 'Not provided' }}</td>
                       <td class="actions-cell">
                         <button type="button" class="btn btn-sm btn-edit"
                                 data-update-record="{{ record.record_id }}"
@@ -190,7 +201,8 @@
                                 data-assistance-type="{{ record.assistance_type }}"
                                 data-quantity="{{ record.quantity }}"
                                 data-date="{{ record.distribution_date.isoformat() }}"
-                                data-notes="{{ record.notes or '' }}">Update</button>
+                                data-notes="{{ record.notes or '' }}"
+                                data-reason="{{ record.reason or '' }}">Update</button>
                         <form method="post" action="{{ url_for('delete_distribution_record') }}"
                               class="delete-record-form" data-delete-record="{{ record.record_id }}">
                           <input type="hidden" name="record_id" value="{{ record.record_id }}">
@@ -369,6 +381,7 @@
         document.getElementById("distribution-quantity").value = button.dataset.quantity;
         document.getElementById("distribution-date").value = button.dataset.date;
         document.getElementById("distribution-notes").value = button.dataset.notes;
+        document.getElementById("distribution-reason").value = button.dataset.reason;
         distributionForm.action = distributionForm.dataset.updateAction;
         distributionSubmitButton.textContent = "Update Record";
         distributionFormTitle.textContent = "Update Distribution Record";
