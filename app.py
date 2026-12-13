@@ -793,8 +793,6 @@ def submit_donation():
     donation_date = None
     try:
         donation_date = date.fromisoformat(donation_date_value)
-        if donation_date > date.today():
-            errors.append("Donation date cannot be in the future.")
     except ValueError:
         errors.append("Enter a valid donation date.")
 
@@ -1089,8 +1087,6 @@ def save_pending_donation():
     donation_date = None
     try:
         donation_date = date.fromisoformat(donation_date_value)
-        if donation_date > date.today():
-            errors.append("Donation date cannot be in the future.")
     except ValueError:
         errors.append("Enter a valid donation date.")
 
@@ -2567,8 +2563,6 @@ def donor_beneficiary_management_page():
                     "status", ("Pending", "Verified", "Rejected")
                 )
                 donation_date = module_date("donation_date")
-                if donation_date > date.today():
-                    raise ValueError("Donation date cannot be in the future.")
 
                 campaign_id_value = request.form.get("campaign_id", "").strip()
                 campaign_id = (

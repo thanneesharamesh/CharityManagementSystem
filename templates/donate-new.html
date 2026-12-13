@@ -138,7 +138,7 @@
                 </div>
 
                 <div class="form-group full-width" id="financial-date-fields" hidden>
-                  <label for="financial-donation-date">Donation date <span class="required-indicator" aria-hidden="true">*</span></label>
+                  <label for="financial-donation-date">Preferred donation date <span class="required-indicator" aria-hidden="true">*</span></label>
                   <input type="date" id="financial-donation-date" name="financial_date">
                 </div>
 
@@ -171,7 +171,7 @@
                 <div><dt>Address</dt><dd id="review-address"></dd></div>
                 <div id="review-amount-row" hidden><dt>Amount</dt><dd id="review-amount"></dd></div>
                 <div id="review-items-row" hidden><dt>Items</dt><dd id="review-items"></dd></div>
-                <div><dt id="review-date-label">Donation date</dt><dd id="review-date"></dd></div>
+                <div><dt id="review-date-label">Preferred donation date</dt><dd id="review-date"></dd></div>
                 <div id="review-receipt-row" hidden><dt>Receipt</dt><dd id="review-receipt"></dd></div>
                 <div id="review-notes-row" hidden><dt>Additional notes</dt><dd id="review-notes"></dd></div>
               </dl>
@@ -300,7 +300,6 @@
         amountInput.required = type === "Financial";
         itemsInput.required = type === "Non-Financial";
         const today = todayAsLocalDate();
-        financialDateInput.max = today;
         if (!financialDateInput.value) {
           financialDateInput.value = today;
         }
@@ -318,7 +317,7 @@
         document.getElementById("review-date").textContent =
           type === "Financial" ? financialDateInput.value : preferredDateInput.value;
         document.getElementById("review-date-label").textContent =
-          type === "Financial" ? "Donation date" : "Preferred date";
+          "Preferred donation date";
 
         const amountRow = document.getElementById("review-amount-row");
         const itemsRow = document.getElementById("review-items-row");

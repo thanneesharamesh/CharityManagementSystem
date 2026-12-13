@@ -128,8 +128,8 @@
                   {% endif %}
 
                   <div class="form-group">
-                    <label for="edit-donation-date">Donation date <span class="required-indicator" aria-hidden="true">*</span></label>
-                    <input type="date" id="edit-donation-date" name="donation_date" value="{{ form_values.get('donation_date', selected_donation.donation_date) }}" max="{{ today }}" required>
+                    <label for="edit-donation-date">Preferred donation date <span class="required-indicator" aria-hidden="true">*</span></label>
+                    <input type="date" id="edit-donation-date" name="donation_date" value="{{ form_values.get('donation_date', selected_donation.donation_date) }}" required>
                   </div>
 
                   {% if selected_donation.donation_type == 'Monetary' %}
