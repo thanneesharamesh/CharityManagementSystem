@@ -298,9 +298,9 @@ def init_db():
         conn.execute(
             text("""
                 INSERT INTO distribution_records
-                    (record_id, beneficiary, assistance_type, quantity, distribution_date, notes)
+                    (record_id, beneficiary, assistance_type, quantity, distribution_date, notes, reason)
                 VALUES
-                    (:record_id, :beneficiary, :assistance_type, :quantity, :distribution_date, :notes)
+                    (:record_id, :beneficiary, :assistance_type, :quantity, :distribution_date, :notes, :reason)
                 ON CONFLICT (record_id) DO NOTHING
             """),
             [
@@ -311,6 +311,7 @@ def init_db():
                     "quantity": 3,
                     "distribution_date": date(2026, 11, 18),
                     "notes": "",
+                    "reason": "Food asssistance",
                 },
                 {
                     "record_id": "DIST-002",
@@ -319,6 +320,7 @@ def init_db():
                     "quantity": 1,
                     "distribution_date": date(2026, 11, 20),
                     "notes": "",
+                    "reason": "Medical assistance",
                 },
                 {
                     "record_id": "DIST-003",
@@ -327,6 +329,7 @@ def init_db():
                     "quantity": 2,
                     "distribution_date": date(2026, 11, 22),
                     "notes": "",
+                    "reason": "Financial assistance",
                 },
             ],
         )
