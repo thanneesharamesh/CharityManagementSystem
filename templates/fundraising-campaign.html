@@ -9,21 +9,42 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
   <script src="{{ url_for('static', filename='sidebar.js') }}" defer></script>
 
-  <style>
-    .tab-btn {
-      border: none;
+<style>
+    .tab-bar {
+        display: flex;
+        gap: 10px;
+        margin-bottom: 20px;
+        padding-bottom: 15px;
+        border-bottom: 1px solid #dce3ed;
     }
 
-    .tab-btn.selected {
-      background: #0f172a;
-      color: white;
+    .tab-btn {
+        display: inline-block;
+        padding: 12px 20px;
+        background: #e2e8f0;
+        color: #334155;
+        border: none;
+        border-radius: 8px;
+        text-decoration: none;
+        font-weight: 600;
+        cursor: pointer;
+    }
+
+    .tab-btn.selected,
+    .tab-btn.active {
+        background: #0f172a;
+        color: white;
+    }
+
+    .tab-btn:hover {
+        opacity: 0.85;
     }
 
     progress {
-      width: 100px;
-      accent-color: #22c55e;
+        width: 100px;
+        accent-color: #22c55e;
     }
-  </style>
+</style>
 </head>
 
 <body>
