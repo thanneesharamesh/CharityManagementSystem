@@ -47,19 +47,26 @@ SUPABASE_URL=https://your-project.supabase.co
 SUPABASE_KEY=your-supabase-publishable-or-anon-key
 DATABASE_URL=your-postgresql-connection-url
 SECRET_KEY=your-flask-secret-key
+APP_BASE_URL=http://127.0.0.1:5000
 ```
 
 Use the Supabase project's publishable (or legacy anon) key, never its
 `service_role` key. Install dependencies with `pip install -r requirements.txt`.
+Set `APP_BASE_URL` to the public origin where this Flask app is hosted. Add
+`<APP_BASE_URL>/reset-password` to the Supabase project's allowed redirect URLs
+(for example, `http://127.0.0.1:5000/reset-password` for local development).
+Use your HTTPS production origin when deploying.
 Running `python app.py` initializes the profile, aid-request, distribution-record,
-and assistance-inventory tables, seeds the sample distribution rows and initial
-remaining stock, and removes the legacy local password-hash column. Distribution
-records and inventory changes are saved through `DATABASE_URL`; remaining stock
-is loaded from PostgreSQL when the management page opens. Creating a distribution
-decrements its assistance type's stock, and editing one adjusts both the old and
-new assistance types in the same transaction. Aid requests are saved in PostgreSQL
-with their requested quantity and are visible only to the signed-in user who
-submitted them. Existing profile data is retained.
+assistance-history, and assistance-inventory tables, seeds the sample distribution
+rows and initial remaining stock, and removes the legacy local password-hash
+column. Distribution records and assistance history are stored in separate
+PostgreSQL tables; existing distribution rows are backfilled into history.
+Creating a distribution creates its `Received` history entry and deducts stock
+once in the same transaction. Updating either record form keeps the two tables
+aligned, and changing a received record's assistance type or quantity adjusts
+inventory by the difference. Aid requests are saved in PostgreSQL with their
+requested quantity and are visible only to the signed-in user who submitted them.
+Existing profile data is retained.
 Existing users must create a Supabase Auth account with the same
 email; when email confirmation is enabled, their profile is linked after they
 confirm and sign in.

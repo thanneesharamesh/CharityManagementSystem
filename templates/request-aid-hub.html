@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Request Aid | Charity Management</title>
+  <script>document.documentElement.classList.add("has-sidebar-menu");</script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+  <script src="{{ url_for('static', filename='sidebar.js') }}" defer></script>
+</head>
+<body>
+  <div class="app-layout">
+    <aside class="sidebar">
+      <div class="brand">
+        <h1>Charity Management</h1>
+        <p>Centralised Non-Profit Portal</p>
+      </div>
+      <div class="nav-group-label">User Modules</div>
+      <a href="{{ url_for('request_aid_page') }}" class="nav-item active" aria-current="page">Request Aid</a>
+      <a href="{{ url_for('volunteer_registration_page') }}" class="nav-item">Volunteer Registration</a>
+      <a href="{{ url_for('donate_page') }}" class="nav-item">Donate</a>
+    </aside>
+
+    <main class="main-content">
+      <div class="module-wrapper donate-module-wrapper">
+        {% include "_account_toolbar.html" %}
+        <div class="page-header">
+          <h2>Request Aid</h2>
+          <p>Choose what you would like to do.</p>
+        </div>
+
+        <div class="donation-choice-grid">
+          <a class="donation-choice-card" href="{{ url_for('request_aid_submit_page') }}">
+            <span class="donation-choice-icon" aria-hidden="true">+</span>
+            <strong>Submit request</strong>
+            <span>Tell us what assistance you need and submit a request for review.</span>
+            <span class="donation-choice-arrow">Submit an aid request &rarr;</span>
+          </a>
+          <a class="donation-choice-card" href="{{ url_for('request_aid_history_page') }}">
+            <span class="donation-choice-icon" aria-hidden="true">&#8635;</span>
+            <strong>Request history</strong>
+            <span>View your submitted requests and check their current status.</span>
+            <span class="donation-choice-arrow">View request history &rarr;</span>
+          </a>
+        </div>
+      </div>
+    </main>
+  </div>
+</body>
+</html>
