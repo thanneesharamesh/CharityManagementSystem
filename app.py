@@ -78,7 +78,7 @@ app_base_url = os.environ.get(
 parsed_app_base_url = urlsplit(app_base_url)
 if (
     parsed_app_base_url.scheme not in {"http", "https"}
-    or not parsed_app_base_url.netloc
+    or not parsed_app_base_url.netloc #must be an actual domain or ip add
     or parsed_app_base_url.path not in {"", "/"}
     or parsed_app_base_url.query
     or parsed_app_base_url.fragment
