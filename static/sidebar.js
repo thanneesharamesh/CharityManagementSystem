@@ -40,11 +40,6 @@
     sidebar.setAttribute("aria-hidden", String(!isOpen));
     sidebar.inert = !isOpen;
     toggle.setAttribute("aria-expanded", String(isOpen));
-    toggle.setAttribute(
-      "aria-label",
-      isOpen ? "Close navigation menu" : "Open navigation menu"
-    );
-    toggle.title = isOpen ? "Close navigation menu" : "Open navigation menu";
 
     if (isOpen) {
       close.focus();

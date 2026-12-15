@@ -135,7 +135,7 @@ def login_required(view):
 def role_required(required_role):
     def decorator(view):
         @wraps(view)
-        @login_required
+        @login_required 
         def wrapped(*args, **kwargs):
             if session.get("role") != required_role:
                 flash("You do not have permission to access that page.")
@@ -149,13 +149,13 @@ def role_required(required_role):
     return decorator
 
 
-def auth_form_csrf_token():
+def auth_form_csrf_token(): #cross site request forgery
     if "_auth_form_csrf" not in session:
         session["_auth_form_csrf"] = secrets.token_urlsafe(32)
     return session["_auth_form_csrf"]
 
 
-def valid_auth_form_csrf():
+def valid_auth_form_csrf(): 
     expected_token = session.get("_auth_form_csrf")
     submitted_token = request.form.get("csrf", "")
     return bool(expected_token and submitted_token) and secrets.compare_digest(
@@ -4072,7 +4072,7 @@ def register():
 
         valid_name_characters = all(
             character.isalpha()
-            or unicodedata.category(character).startswith("M")
+            or unicodedata.category(character).startswith("M") #a' as 2 characters
             or character in " .'-’"
             for character in full_name
         )

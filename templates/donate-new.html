@@ -357,6 +357,7 @@
         nextButton.hidden = currentStep === steps.length - 1;
         finishButton.hidden = currentStep !== steps.length - 1;
         feedback.hidden = true;
+        feedback.textContent = "";
         if (currentStep === steps.length - 1) {
           updateReview();
         }
@@ -365,6 +366,12 @@
 
       const validateCurrentStep = () => {
         receiptInput.setCustomValidity("");
+        if (currentStep === 0 && !selectedType()) {
+          feedback.textContent = "Choose a donation type to continue.";
+          feedback.hidden = false;
+          typeInputs[0].focus();
+          return false;
+        }
         const invalidField = steps[currentStep].querySelector(":invalid");
         if (invalidField) {
           invalidField.reportValidity();
@@ -382,7 +389,11 @@
         return true;
       };
 
-      typeInputs.forEach((input) => input.addEventListener("change", updateDetailsFields));
+      typeInputs.forEach((input) => input.addEventListener("change", () => {
+        updateDetailsFields();
+        feedback.hidden = true;
+        feedback.textContent = "";
+      }));
       receiptInput.addEventListener("change", () => receiptInput.setCustomValidity(""));
       campaignSearchInput.addEventListener("input", renderCampaignResults);
       campaignSearchInput.addEventListener("keydown", (event) => {
